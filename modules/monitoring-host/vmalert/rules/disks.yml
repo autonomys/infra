@@ -80,8 +80,12 @@ groups:
         annotations:
           summary: "{{ $labels.device }} logged new media or uncorrectable errors in the last 24 hours"
 
+      # Every APFS volume on a Mac reports the free space of the container it
+      # shares, so only the data volume is watched, to alert once
       - alert: FilesystemNearlyFull
-        expr: node_filesystem_avail_bytes{fstype=~"ext[234]|xfs|btrfs|zfs"} / node_filesystem_size_bytes < 0.10
+        expr: >-
+          node_filesystem_avail_bytes{fstype=~"ext[234]|xfs|btrfs|zfs"} / node_filesystem_size_bytes < 0.10
+          or node_filesystem_avail_bytes{fstype="apfs", mountpoint="/System/Volumes/Data"} / node_filesystem_size_bytes < 0.10
         for: 15m
         labels:
           severity: warning
@@ -89,7 +93,9 @@ groups:
           summary: "{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} free"
 
       - alert: FilesystemNearlyFull
-        expr: node_filesystem_avail_bytes{fstype=~"ext[234]|xfs|btrfs|zfs"} / node_filesystem_size_bytes < 0.03
+        expr: >-
+          node_filesystem_avail_bytes{fstype=~"ext[234]|xfs|btrfs|zfs"} / node_filesystem_size_bytes < 0.03
+          or node_filesystem_avail_bytes{fstype="apfs", mountpoint="/System/Volumes/Data"} / node_filesystem_size_bytes < 0.03
         for: 15m
         labels:
           severity: critical

@@ -294,6 +294,27 @@ tests:
             exp_annotations:
               summary: "/srv has 5% free"
 
+  - name: a Mac's data volume almost full alerts once
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{host="m1", mountpoint="/System/Volumes/Data", fstype="apfs"}'
+        values: "5x40"
+      - series: 'node_filesystem_size_bytes{host="m1", mountpoint="/System/Volumes/Data", fstype="apfs"}'
+        values: "100x40"
+      # the other volumes in the same container report the same space
+      - series: 'node_filesystem_avail_bytes{host="m1", mountpoint="/", fstype="apfs"}'
+        values: "5x40"
+      - series: 'node_filesystem_size_bytes{host="m1", mountpoint="/", fstype="apfs"}'
+        values: "100x40"
+    alert_rule_test:
+      - eval_time: 30m
+        groupname: disks
+        alertname: FilesystemNearlyFull
+        exp_alerts:
+          - exp_labels: {host: m1, mountpoint: /System/Volumes/Data, fstype: apfs, severity: warning}
+            exp_annotations:
+              summary: "/System/Volumes/Data has 5% free"
+
   - name: a server going quiet
     interval: 1m
     input_series:
