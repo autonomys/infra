@@ -18,9 +18,8 @@ box over SSH through `modules/monitoring-host`.
 | node_exporter | `prom/node-exporter:v1.12.1` | `127.0.0.1:9100` (host network) | Host, RAID and filesystem metrics |
 | smartctl_exporter | `prometheuscommunity/smartctl-exporter:v0.15.0` | `127.0.0.1:9633` (host network) | SMART data for every disk |
 | vmalert | `victoriametrics/vmalert:v1.155.0` | `127.0.0.1:8880` | Evaluates the alert rules |
-| Alertmanager | `prom/alertmanager:v0.34.2` | `127.0.0.1:9093` | Sends alerts to Slack #alerts and the Watchdog heartbeat to the relay |
+| Alertmanager | `prom/alertmanager:v0.34.2` | `127.0.0.1:9093` | Sends alerts to Slack #alerts and the Watchdog heartbeat to Uptime Kuma |
 | vmauth | `victoriametrics/vmauth:v1.155.0` | `127.0.0.1:8427` | Checks the metrics write credentials and passes the write paths to VictoriaMetrics |
-| Watchdog relay | `python:3.13.18-alpine3.24` | compose network only | Turns each Watchdog notification into the GET that Uptime Kuma 1.x's push route needs |
 | blackbox_exporter | `prom/blackbox-exporter:v0.29.1` | `127.0.0.1:9115` (host network) | Probes public endpoints from outside for vmagent: Chronos' RPC names |
 | Chain probe | `python:3.13.18-alpine3.24` | `127.0.0.1:9180` | Reads each chain's slot and block times over its public RPC once a minute: Chronos |
 
@@ -80,9 +79,9 @@ servers (`resources/terraform/host-agents`).
   only, and Grafana reads them on the box.
 - smartctl_exporter runs privileged so it can read the disks. It listens on
   `127.0.0.1` only.
-- Alertmanager reads the Slack webhook, the relay the Uptime Kuma push URL, and
-  vmauth the write credentials from files in `secrets/`, so none appears in a
-  config file or API.
+- Alertmanager reads the Slack webhook and the Uptime Kuma push URL, and vmauth
+  the write credentials, from files in `secrets/`, so none appears in a config
+  file or API.
 - Certificates come from Let's Encrypt over HTTP-01 through the proxy, so the box
   holds no DNS API token. Renewals depend on the Loki rule in the `dns` project
   allowing the challenge path.
@@ -98,7 +97,6 @@ servers (`resources/terraform/host-agents`).
 | `modules/monitoring-host/vmalert/` | Alert rules (`rules/`) and their unit tests (`tests/`) |
 | `modules/monitoring-host/alertmanager/` | Alert routing |
 | `modules/monitoring-host/vmauth/` | Template for vmauth's credentials file |
-| `modules/monitoring-host/watchdog-relay/` | The Watchdog relay to Uptime Kuma |
 | `modules/monitoring-host/blackbox/` | blackbox_exporter's probe modules |
 | `modules/monitoring-host/chain-probe/` | The chain probe |
 | `modules/monitoring-host/loki-rules/` | Alert rules Loki evaluates over log lines, under the tenant directory `fake` |
@@ -307,9 +305,9 @@ repeated every 4 hours and warnings daily until they resolve. To see or silence
 alerts, open Alerting > Silences or Alert groups in Grafana and pick the
 Alertmanager datasource.
 
-The Watchdog alert always fires. Alertmanager sends it every minute to the relay,
-which pushes to an Uptime Kuma push monitor (heartbeat interval 180 s, 1 retry).
-Uptime Kuma runs elsewhere, so it reports when this box or its alerting stops.
+The Watchdog alert always fires, and Alertmanager forwards it to an Uptime Kuma
+push monitor every minute (heartbeat interval 180 s, 1 retry). Uptime Kuma runs
+elsewhere, so it reports when this box or its alerting stops.
 
 A rule's `runbook` annotation, where it has one, follows the summary in Slack
 while the alert fires.

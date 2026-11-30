@@ -239,6 +239,7 @@ services:
       - ${DATA_DIR}/alertmanager:/alertmanager
     secrets:
       - alertmanager_slack_webhook_url
+      - watchdog_push_url
     logging: *local-logging
 
   # Checks each metrics write credential and passes only that credential's write
@@ -257,20 +258,6 @@ services:
       - "127.0.0.1:8427:8427"
     secrets:
       - vmauth_auth
-    logging: *local-logging
-
-  watchdog-relay:
-    image: python:3.13.18-alpine3.24
-    container_name: watchdog-relay
-    restart: unless-stopped
-    user: nobody
-    labels:
-      monitoring.config-sha: ${WATCHDOG_RELAY_SHA}
-    command: ["python", "-u", "/relay/relay.py"]
-    volumes:
-      - ./watchdog-relay:/relay:ro
-    secrets:
-      - watchdog_push_url
     logging: *local-logging
 
 secrets:
