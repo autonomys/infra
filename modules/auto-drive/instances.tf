@@ -19,6 +19,16 @@ data "aws_ami" "ubuntu_amd64" {
   owners = ["099720109477"]
 }
 
+locals {
+  # Containers on Docker's bridge network are one hop from the metadata service,
+  # so they need a hop limit of 2 to get IMDSv2 tokens
+  # TODO: set http_tokens to "required" once IMDSv1 calls stop (#523)
+  metadata_options = {
+    http_tokens                 = "optional"
+    http_put_response_hop_limit = 2
+  }
+}
+
 ################################################################################
 # Auto-Drive Backend Instances
 ################################################################################
@@ -55,10 +65,7 @@ module "ec2_backend" {
     AdministratorAccess = "arn:aws:iam::aws:policy/AdministratorAccess"
   }
 
-  # TODO: Plan IMDSv2 migration (change to "required") after verifying app compatibility
-  metadata_options = {
-    http_tokens = "optional"
-  }
+  metadata_options = local.metadata_options
 
   enable_volume_tags = false
   root_block_device = {
@@ -112,9 +119,7 @@ module "ec2_gateway" {
     AdministratorAccess = "arn:aws:iam::aws:policy/AdministratorAccess"
   }
 
-  metadata_options = {
-    http_tokens = "optional"
-  }
+  metadata_options = local.metadata_options
 
   enable_volume_tags = false
   root_block_device = {
