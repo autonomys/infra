@@ -19,7 +19,7 @@ Repeat `--user` once per person. `--hostname NAME` also sets the computer, local
 |---|---|---|
 | SSH | Keys only (no passwords or keyboard-interactive), no root login, only the `--user` accounts, no agent or X11 forwarding. Keys live in root-owned `/etc/ssh/authorized_keys/<user>`, and `~/.ssh/authorized_keys` is ignored. The settings are in `/etc/ssh/sshd_config.d/000-hardening.conf`. | Password logins are the usual way into a Mac on a public address. Root-owned key files stop a user, or anything running as one, from adding a key. |
 | Remote desktop | Screen Sharing, Remote Management, Remote Apple Events and SMB file sharing off. | None of these should face the internet. See [Screen Sharing when you need it](#screen-sharing-when-you-need-it). |
-| pf | Drops inbound TCP 88, 445, 548, 3031, 3283, 5000, 5900 and 7000, and UDP 88, 137, 138, 3283 and 5353, on every interface but loopback. The rules are in `/etc/pf.anchors/autonomys`, loaded from `/etc/pf.conf`. The `xyz.autonomys.pf` launch daemon enables pf at boot, because macOS only loads the rules. SSH is not filtered. | If one of those services is turned on later, it still can't be reached from outside. |
+| pf | Drops inbound TCP 88, 445, 548, 3031, 3283, 5000, 5900 and 7000, and UDP 88, 137, 138, 3283 and 5353, on every interface but loopback. The rules are in `/etc/pf.anchors/autonomys`. At boot, the `xyz.autonomys.pf` launch daemon enables pf and loads them as the anchor `com.apple/050.autonomys`, which Apple's stock `/etc/pf.conf` already evaluates. `/etc/pf.conf` itself isn't edited, because macOS updates replace it. SSH is not filtered. | If one of those services is turned on later, it still can't be reached from outside. |
 | Application firewall | On, with stealth mode. On macOS 27, stealth mode only took effect after the next restart. | Unsigned programs can't accept connections, and the host doesn't answer ping or probes of closed ports. Monitor it with a TCP check on port 22, not ping. |
 | Accounts | Guest account and automatic login off. | Automatic login keeps the password in a reversible form in `/etc/kcpassword`. |
 | Updates | Automatic downloads, security responses and macOS updates. macOS checks for updates by itself. | |
@@ -136,5 +136,5 @@ Erasing a Mac yourself ends at Setup Assistant, with no way to log in remotely, 
 | Area | Undo |
 |---|---|
 | SSH | `sudo rm /etc/ssh/sshd_config.d/000-hardening.conf`. New logins go back to passwords and `~/.ssh/authorized_keys`. |
-| pf | `sudo launchctl bootout system/xyz.autonomys.pf`, `sudo rm /Library/LaunchDaemons/xyz.autonomys.pf.plist`, delete the comment and two lines the script added at the end of `/etc/pf.conf`, then `sudo pfctl -d`. |
+| pf | `sudo launchctl bootout system/xyz.autonomys.pf`, `sudo rm /Library/LaunchDaemons/xyz.autonomys.pf.plist`, `sudo pfctl -a com.apple/050.autonomys -F rules`, then `sudo rm /etc/pf.anchors/autonomys`. |
 | Application firewall | `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate off` |

@@ -14,8 +14,11 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 
 KEYS_DIR=/etc/ssh/authorized_keys
 SSHD_DROPIN=/etc/ssh/sshd_config.d/000-hardening.conf
-PF_ANCHOR=autonomys
-PF_ANCHOR_FILE=/etc/pf.anchors/$PF_ANCHOR
+# macOS updates replace /etc/pf.conf, and its stock rules already evaluate every
+# anchor under com.apple/*, so the rules load into one of those rather than
+# through an edit to it. 050 puts them before Apple's own, numbered from 100.
+PF_ANCHOR=com.apple/050.autonomys
+PF_ANCHOR_FILE=/etc/pf.anchors/autonomys
 PF_LABEL=xyz.autonomys.pf
 PF_PLIST=/Library/LaunchDaemons/$PF_LABEL.plist
 # The pf daemon and the ones scripts/macos-host-agent.sh installs
@@ -75,7 +78,7 @@ EOF
 }
 
 # Apple's com.apple.pfctl daemon only loads /etc/pf.conf at boot, and pf stays
-# disabled until something enables it, hence -E here.
+# disabled until something enables it, hence -E here before loading the anchor.
 pf_plist() {
   cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -86,10 +89,9 @@ pf_plist() {
 	<string>$PF_LABEL</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/sbin/pfctl</string>
-		<string>-E</string>
-		<string>-f</string>
-		<string>/etc/pf.conf</string>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>/sbin/pfctl -E; /sbin/pfctl -a '$PF_ANCHOR' -f '$PF_ANCHOR_FILE'</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
@@ -176,18 +178,6 @@ apply_pf() {
     die "pf rejected the anchor rules, nothing was changed: $out"
   fi
   install -o root -g wheel -m 644 "$work/anchor" "$PF_ANCHOR_FILE"
-
-  cp /etc/pf.conf "$work/pf.conf"
-  if ! grep -q "^anchor \"$PF_ANCHOR\"\$" "$work/pf.conf"; then
-    printf '\n# %s\nanchor "%s"\nload anchor "%s" from "%s"\n' \
-      "$MANAGED" "$PF_ANCHOR" "$PF_ANCHOR" "$PF_ANCHOR_FILE" >>"$work/pf.conf"
-  fi
-  if ! out=$(pfctl -nf "$work/pf.conf" 2>&1); then
-    die "pf rejected the new pf.conf, /etc/pf.conf is unchanged: $out"
-  fi
-  if ! cmp -s "$work/pf.conf" /etc/pf.conf; then
-    install -o root -g wheel -m 644 "$work/pf.conf" /etc/pf.conf
-  fi
 
   pf_plist >"$work/pf.plist"
   plutil -lint -s "$work/pf.plist"
@@ -316,15 +306,10 @@ check_pf() {
   else
     fail "pf anchor $PF_ANCHOR has no rules loaded"
   fi
-  if grep -q "^anchor \"$PF_ANCHOR\"\$" /etc/pf.conf; then
-    pass "/etc/pf.conf loads the $PF_ANCHOR anchor"
-  else
-    fail "/etc/pf.conf does not load the $PF_ANCHOR anchor"
-  fi
   if launchctl print "system/$PF_LABEL" >/dev/null 2>&1; then
-    pass "$PF_LABEL enables pf at boot"
+    pass "$PF_LABEL enables pf and loads the anchor at boot"
   else
-    fail "$PF_LABEL is not loaded, so pf stays off after a restart"
+    fail "$PF_LABEL is not loaded, so the rules are gone after a restart"
   fi
 }
 
