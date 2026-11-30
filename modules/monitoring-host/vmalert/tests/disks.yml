@@ -228,6 +228,11 @@ tests:
         values: "91x40"
       - series: 'smartctl_device_available_spare_threshold{host="h1", device="nvme1"}'
         values: "10x40"
+      # an Apple SSD with all its spare left, against its 99% threshold
+      - series: 'smartctl_device_available_spare{host="m1", device="disk0"}'
+        values: "100x40"
+      - series: 'smartctl_device_available_spare_threshold{host="m1", device="disk0"}'
+        values: "99x40"
     alert_rule_test:
       - eval_time: 1h
         groupname: disks

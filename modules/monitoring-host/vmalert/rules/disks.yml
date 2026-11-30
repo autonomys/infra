@@ -58,8 +58,12 @@ groups:
         annotations:
           summary: "{{ $labels.device }} fails its SMART health check"
 
+      # Apple's SSDs set their threshold at 99%, which would put a disk with none
+      # of its spare used inside the margin
       - alert: SpareBlocksLow
-        expr: smartctl_device_available_spare <= smartctl_device_available_spare_threshold + 10
+        expr: >-
+          smartctl_device_available_spare <= smartctl_device_available_spare_threshold + 10
+          and smartctl_device_available_spare < 100
         for: 1h
         labels:
           severity: warning
