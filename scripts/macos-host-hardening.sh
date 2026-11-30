@@ -131,8 +131,13 @@ apply_ssh() {
   echo "==> SSH: keys only, for ${users[*]}"
   install -d -o root -g wheel -m 755 "$KEYS_DIR"
   local i
+  # A key can come from its installed copy, which install refuses to copy onto
+  # itself, so every key is read before any is replaced
   for i in "${!users[@]}"; do
-    install -o root -g wheel -m 644 "${keyfiles[$i]}" "$KEYS_DIR/${users[$i]}"
+    cp "${keyfiles[$i]}" "$work/key.$i"
+  done
+  for i in "${!users[@]}"; do
+    install -o root -g wheel -m 644 "$work/key.$i" "$KEYS_DIR/${users[$i]}"
   done
 
   sshd_dropin "${users[@]}" >"$work/dropin"
