@@ -184,7 +184,7 @@ output "db_instance_port" {
 ################################################################################
 
 output "auth_api_gateway_url" {
-  description = "Auth HTTP API Gateway invoke URL — set this as AUTH_SERVICE_URL after cutover"
+  description = "Auth HTTP API Gateway invoke URL, used as the backend's AUTH_SERVICE_URL and the frontend's NEXT_PUBLIC_AUTH_API_URL"
   value       = aws_apigatewayv2_stage.auth_default.invoke_url
 }
 
