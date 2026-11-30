@@ -21,7 +21,7 @@ locals {
   })
 
   # Directories copied to the box as they are, then synced into place
-  config_dirs = ["grafana", "vmagent", "vmalert", "alertmanager", "watchdog-relay", "blackbox", "chain-probe", "loki-rules"]
+  config_dirs = ["grafana", "vmagent", "vmalert", "alertmanager", "blackbox", "chain-probe", "loki-rules"]
   config_files = {
     for d in local.config_dirs : d => {
       for f in fileset("${path.module}/${d}", "**") : f => filesha256("${path.module}/${d}/${f}")
@@ -53,7 +53,6 @@ locals {
     VMAGENT_CONFIG_SHA=${local.config_sha["vmagent"]}
     VMALERT_RULES_SHA=${local.config_sha["vmalert"]}
     ALERTMANAGER_CONFIG_SHA=${local.config_sha["alertmanager"]}
-    WATCHDOG_RELAY_SHA=${local.config_sha["watchdog-relay"]}
     BLACKBOX_CONFIG_SHA=${local.config_sha["blackbox"]}
     CHAIN_PROBE_SHA=${local.config_sha["chain-probe"]}
   EOT
@@ -130,7 +129,6 @@ resource "null_resource" "deploy_monitoring_stack" {
     vmagent_hash       = local.config_sha["vmagent"]
     vmalert_hash       = local.config_sha["vmalert"]
     alertmanager_hash  = local.config_sha["alertmanager"]
-    relay_hash         = local.config_sha["watchdog-relay"]
     blackbox_hash      = local.config_sha["blackbox"]
     chain_probe_hash   = local.config_sha["chain-probe"]
     loki_rules_hash    = local.config_sha["loki-rules"]
@@ -202,11 +200,6 @@ resource "null_resource" "deploy_monitoring_stack" {
   provisioner "file" {
     source      = "${path.module}/alertmanager/"
     destination = "${local.stack_dir}/.upload/alertmanager"
-  }
-
-  provisioner "file" {
-    source      = "${path.module}/watchdog-relay/"
-    destination = "${local.stack_dir}/.upload/watchdog-relay"
   }
 
   provisioner "file" {
