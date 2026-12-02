@@ -20,6 +20,16 @@ groups:
         annotations:
           summary: "{{ $labels.job }} isn't answering metric scrapes"
 
+      # vmagent retries most failed writes, but discards a block the write
+      # endpoint answers with 400, 409 or 415, so those samples never arrive
+      - alert: MetricsDropped
+        expr: sum by (host) (increase(vmagent_remotewrite_packets_dropped_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "vmagent discarded {{ $value | humanize }} blocks of metrics in 15 minutes because the write endpoint rejected them"
+          runbook: "vmagent's log on the server gives the status code and response body of each rejected block (`was rejected`). A 400 `cannot read request body` comes from vmauth on the monitoring host when an upload is too slow to arrive."
+
       - alert: CertificateExpiringSoon
         expr: (max by (host, cn) (traefik_tls_certs_not_after) - time()) / 86400 < 14
         for: 1h

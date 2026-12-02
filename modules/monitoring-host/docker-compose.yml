@@ -254,6 +254,12 @@ services:
       - -auth.config=/run/secrets/vmauth_auth
       # Picks up changed credentials without a restart
       - -configCheckInterval=30s
+      # Also how long vmauth waits for a request body (default 10s). When that
+      # runs out it answers 408 or, losing a race with its own read deadline,
+      # 400, and vmagent drops a block on 400 instead of retrying it. Longer
+      # than vmagent's 1m -remoteWrite.sendTimeout, so a slow upload ends with
+      # vmagent giving up and retrying the block.
+      - -maxQueueDuration=90s
     ports:
       - "127.0.0.1:8427:8427"
     secrets:

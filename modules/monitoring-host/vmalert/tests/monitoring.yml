@@ -30,6 +30,31 @@ tests:
             exp_annotations:
               summary: "loki isn't answering metric scrapes"
 
+  - name: vmagent discards rejected blocks
+    interval: 1m
+    input_series:
+      - series: 'vmagent_remotewrite_packets_dropped_total{host="h1", url="1:secret-url"}'
+        values: "0x10 1+1x4 5x30"
+      - series: 'vmagent_remotewrite_packets_dropped_total{host="h2", url="1:secret-url"}'
+        values: "0x45"
+    alert_rule_test:
+      - eval_time: 10m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts: []
+      - eval_time: 20m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts:
+          - exp_labels: {host: h1, severity: warning}
+            exp_annotations:
+              summary: "vmagent discarded 5 blocks of metrics in 15 minutes because the write endpoint rejected them"
+              runbook: "vmagent's log on the server gives the status code and response body of each rejected block (`was rejected`). A 400 `cannot read request body` comes from vmauth on the monitoring host when an upload is too slow to arrive."
+      - eval_time: 40m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts: []
+
   - name: Loki stops receiving lines
     interval: 1m
     input_series:
