@@ -33,7 +33,7 @@ VALID_PROJECTS=(
   ["host-agents"]="common.auto.tfvars"
   ["auto-drive-production"]="auth.auto.tfvars"
   ["auto-drive-staging"]="common.auto.tfvars,services.auto.tfvars,gateway.auto.tfvars,backend.auto.tfvars,auth.auto.tfvars,private.auto.tfvars"
-  ["0xautonomys"]=""
+  ["0xautonomys"]="agent.env,auto-respawn-wallet.json,google-oauth-client.json"
 )
 
 # Allowed actions

@@ -30,20 +30,20 @@ The `cloud-init.yaml` configures the OS on first boot:
 ### Automated (`deploy.sh`, safe to re-run)
 
 - Removes version-manager entries (nvm and similar) from the gateway service's PATH, which `openclaw doctor` warns about, and reloads systemd. The gateway is never restarted.
+- Installs the agent's `.env`, the auto-respawn wallet and the Google OAuth client from Infisical, replacing a file only when it differs. See [Secrets Reference](#secrets-reference).
 
 See [Deploying](#deploying).
 
 ### Not Automated (manual steps after provisioning)
 
-These require interactive setup or contain secrets:
+These require interactive setup or aren't in the repo yet:
 
 1. **OpenClaw**: `sudo npm install -g openclaw@2026.5.4` on the system Node, then `openclaw onboard` as `autonomys` (interactive wizard)
-2. **`.env` file**: Create at `/home/autonomys/.openclaw/.env` (chmod 600)
-3. **systemd override**: Drop-in for EnvironmentFile
-4. **Telegram pairing**: Via OpenClaw onboarding
-5. **Google OAuth**: Client secret JSON at `/home/autonomys/.openclaw/credentials/`
-6. **Workspace files**: `SOUL.md`, `HEARTBEAT.md`, skills
-7. **Cron job**: Disk usage alert via Telegram (under `ubuntu` user)
+2. **systemd override**: Drop-in for EnvironmentFile
+3. **Telegram pairing**: Via OpenClaw onboarding
+4. **gog sign-in**: `gog auth` as the agent's Google account, since its tokens aren't in Infisical
+5. **Workspace files**: `SOUL.md`, `HEARTBEAT.md`, skills
+6. **Cron job**: Disk usage alert via Telegram (under `ubuntu` user)
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ These require interactive setup or contain secrets:
 - AWS credentials with EC2/VPC/EIP permissions
 - Terraform Cloud access (org: `subspace-sre`)
 - SSH key pair `0xautonomys` already registered in AWS (private key in password manager), loaded into your SSH agent (`ssh-add ~/.ssh/0xautonomys.pem`) so Terraform can run `deploy.sh`
-- `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` and `INFISICAL_INFRA_PROJECT_ID` set in the environment. `manage.sh` exits without them, even though this project fetches nothing from Infisical.
+- `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` and `INFISICAL_INFRA_PROJECT_ID` set in the environment, so `manage.sh` can fetch the box's secrets from the infra project's `/0xautonomys` folder
 
 ## Setup
 
@@ -77,16 +77,24 @@ cp user.auto.tfvars.example user.auto.tfvars
 ./resources/terraform/manage.sh 0xautonomys apply
 ```
 
-Run `deploy.sh --check` (below) before an apply that will run the script.
+`init` fetches the box's secrets from Infisical into this directory, where they are gitignored, and `apply` stores them back. Run `deploy.sh --check` (below) before an apply that will run the script.
 
 ## Deploying
 
-`deploy.sh` brings the live box in line with this repo. Each step changes only what differs, and it never restarts the gateway or touches the agent's files as root. Terraform runs it on `apply` whenever the script changes.
+`deploy.sh` brings the live box in line with this repo and with the box's secrets in Infisical. Each step changes only what differs, and it never restarts the gateway or touches the agent's files as root. Terraform runs it on `apply` whenever the script or a secret changes. It uploads the secrets to a directory only `ubuntu` can read, and the script removes them however it ends. A secret file it replaces is kept beside it as `<file>.deploy-bak`.
 
 To see what it would change, from the repo root (`--check` changes nothing and exits 1 when the box differs):
 
 ```bash
 ssh 0xautonomys 'sudo bash -s -- --check' < resources/terraform/0xautonomys/deploy.sh
+```
+
+That leaves the secrets out. To compare them too, upload the copies `manage.sh` fetched, which the check removes again. It names the `.env` keys that differ, never their values:
+
+```bash
+ssh 0xautonomys 'install -d -m 0700 deploy/0xautonomys/secrets'
+scp resources/terraform/0xautonomys/{agent.env,auto-respawn-wallet.json,google-oauth-client.json} 0xautonomys:deploy/0xautonomys/secrets/
+ssh 0xautonomys 'sudo SECRETS_DIR=/home/ubuntu/deploy/0xautonomys/secrets bash -s -- --check' < resources/terraform/0xautonomys/deploy.sh
 ```
 
 Terraform won't re-run an unchanged script, so run it by hand after `openclaw onboard` or `openclaw gateway install`. Both rewrite the gateway service, and add nvm to its PATH when run from a shell with nvm loaded:
@@ -113,23 +121,10 @@ openclaw onboard
 # - Configure Telegram channel
 # - Set model to anthropic/claude-sonnet-4-6
 
-# 3. Create .env file
-cat > ~/.openclaw/.env << 'EOF'
-ANTHROPIC_API_KEY=<secret>
-TELEGRAM_BOT_TOKEN=<secret>
-TELEGRAM_APPROVAL_CHAT_ID=<secret>
-AUTO_DRIVE_API_KEY=<secret>
-GOG_ACCOUNT=<secret>
-GOG_KEYRING_PASSWORD=<secret>
-GITHUB_TOKEN=<secret>
-MOLTBOOK_API_KEY=<secret>
-SLACK_BOT_TOKEN=<secret>
-SLACK_APP_TOKEN=<secret>
-AUTO_RESPAWN_PASSPHRASE=<secret>
-EOF
-chmod 600 ~/.openclaw/.env
+# deploy.sh has already installed ~/.openclaw/.env, the wallet and the
+# Google OAuth client from Infisical
 
-# 4. Add systemd override for EnvironmentFile
+# 3. Add systemd override for EnvironmentFile
 mkdir -p ~/.config/systemd/user/openclaw-gateway.service.d
 cat > ~/.config/systemd/user/openclaw-gateway.service.d/override.conf << 'EOF'
 [Service]
@@ -137,6 +132,9 @@ EnvironmentFile=%h/.openclaw/.env
 EOF
 systemctl --user daemon-reload
 systemctl --user restart openclaw-gateway
+
+# 4. Sign gog in as the agent's Google account (gog auth), using the
+# client_secret_*.json in ~/.openclaw/credentials/
 
 # 5. Place workspace files
 # - ~/.openclaw/workspace/SOUL.md
@@ -147,35 +145,40 @@ systemctl --user restart openclaw-gateway
 # ssh 0xautonomys
 # crontab -e
 # Add disk usage alert (see spec for full cron line)
-
-# 7. Google OAuth setup
-# Place client_secret_*.json in ~/.openclaw/credentials/
 ```
 
 ## Secrets Reference
 
-These secrets are NOT stored in the repo. They must be provisioned manually. Box paths are under `/home/autonomys` unless marked, and a secret kept in more than one place must be changed in each when it is rotated:
+None of these are in the repo. The box's own secrets are kept in the infra project's `/0xautonomys` folder in Infisical, one file each, and `deploy.sh` installs them. Box paths are under `/home/autonomys` unless marked, and the other copies listed are not managed, so a secret kept in more than one place must be changed in each when it is rotated:
 
-| Secret | Location | Source |
-|--------|----------|--------|
-| AWS credentials | `user.auto.tfvars` | Your own AWS credentials (not in Infisical) |
-| SSH private key | `~/.ssh/0xautonomys.pem` | Password manager |
-| `ANTHROPIC_API_KEY` | `.openclaw/.env` | Anthropic console |
-| `TELEGRAM_BOT_TOKEN` | `.openclaw/.env`, `ubuntu`'s crontab | BotFather |
-| `TELEGRAM_APPROVAL_CHAT_ID` | `.openclaw/.env`, `ubuntu`'s crontab | Telegram |
-| `AUTO_DRIVE_API_KEY` | `.openclaw/.env` | Auto Drive |
-| `GOG_ACCOUNT` | `.openclaw/.env` | The agent's Google account |
-| `GOG_KEYRING_PASSWORD` | `.openclaw/.env` | Chosen at gog setup, encrypts gog's token keyring |
-| `GITHUB_TOKEN` | `.openclaw/.env`, `.git-credentials` | GitHub |
-| `MOLTBOOK_API_KEY` | `.openclaw/.env`, `.config/moltbook/credentials.json` | Moltbook |
-| `SLACK_BOT_TOKEN` | `.openclaw/.env` | Slack app settings |
-| `SLACK_APP_TOKEN` | `.openclaw/.env` | Slack app settings |
-| `AUTO_RESPAWN_PASSPHRASE` | `.openclaw/.env` | Chosen with the wallet, unlocks the wallet keyfile |
-| Wallet keyfile | `.openclaw/auto-respawn/wallets/0xautonomys.json` | The auto-respawn skill's wallet |
-| Google OAuth JSON | `.openclaw/credentials/`, `.config/gogcli/credentials.json` | Google Cloud console |
-| gog OAuth tokens | `.config/gogcli/keyring/` | `gog auth` sign-in as `GOG_ACCOUNT` |
+| Secret | In Infisical | On the box | Source |
+|--------|--------------|------------|--------|
+| AWS credentials | No | `user.auto.tfvars` on your machine | Your own AWS credentials |
+| SSH private key | No | `~/.ssh/0xautonomys.pem` on your machine | Password manager |
+| `ANTHROPIC_API_KEY` | `agent.env` | `.openclaw/.env` | Anthropic console |
+| `TELEGRAM_BOT_TOKEN` | `agent.env` | `.openclaw/.env`, `ubuntu`'s crontab | BotFather |
+| `TELEGRAM_APPROVAL_CHAT_ID` | `agent.env` | `.openclaw/.env`, `ubuntu`'s crontab | Telegram |
+| `AUTO_DRIVE_API_KEY` | `agent.env` | `.openclaw/.env` | Auto Drive |
+| `GOG_ACCOUNT` | `agent.env` | `.openclaw/.env` | The agent's Google account |
+| `GOG_KEYRING_PASSWORD` | `agent.env` | `.openclaw/.env` | Chosen at gog setup, encrypts gog's token keyring |
+| `GITHUB_TOKEN` | `agent.env` | `.openclaw/.env`, `.git-credentials` | GitHub |
+| `MOLTBOOK_API_KEY` | `agent.env` | `.openclaw/.env`, `.config/moltbook/credentials.json` | Moltbook |
+| `SLACK_BOT_TOKEN` | `agent.env` | `.openclaw/.env` | Slack app settings |
+| `SLACK_APP_TOKEN` | `agent.env` | `.openclaw/.env` | Slack app settings |
+| `AUTO_RESPAWN_PASSPHRASE` | `agent.env` | `.openclaw/.env` | Chosen with the wallet, unlocks the wallet keyfile |
+| Wallet keyfile | `auto-respawn-wallet.json` | `.openclaw/auto-respawn/wallets/0xautonomys.json` | The auto-respawn skill's wallet |
+| Google OAuth client | `google-oauth-client.json` | `.openclaw/credentials/client_secret_<client id>.json`, `.config/gogcli/credentials.json` | Google Cloud console |
+| gog OAuth tokens | No | `.config/gogcli/keyring/` | `gog auth` sign-in as `GOG_ACCOUNT` |
 
 `openclaw gateway install` also copies `.env` into `.openclaw/gateway.systemd.env`. The override's `EnvironmentFile` loads `.env` after it, so `.env` wins.
+
+### Changing a secret
+
+1. `./resources/terraform/manage.sh 0xautonomys fetch-secrets`, so you start from Infisical's copy.
+2. Edit the file in this directory, or edit it in Infisical and fetch again.
+3. `plan` and `apply`. The apply installs the change on the box and stores the files back to Infisical.
+4. A changed `.env` takes effect when the gateway next starts: `ssh 0xautonomys-agent systemctl --user restart openclaw-gateway`.
+5. Change the other copies in the table by hand.
 
 ## Validation
 

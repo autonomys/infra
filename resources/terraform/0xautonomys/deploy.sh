@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 
-# Brings the OpenClaw gateway on the 0xautonomys box in line with this repo.
-# Terraform re-runs this whenever it changes, so every step must be safe over a
-# live host: each looks first, changes only what differs, and never restarts the
-# gateway. --check changes nothing, reports what would change, and exits 1 when
-# something differs:
+# Brings the OpenClaw gateway on the 0xautonomys box in line with this repo and
+# its secrets in Infisical. Terraform re-runs this whenever it or a secret
+# changes, so every step must be safe over a live host: each looks first,
+# changes only what differs, and never restarts the gateway. --check changes
+# nothing, reports what would change, and exits 1 when something differs:
 #   ssh 0xautonomys 'sudo bash -s -- --check' < deploy.sh
 # Run that way the script itself arrives on stdin, so no step may read stdin.
+#
+# The secret steps run only when SECRETS_DIR names the directory Terraform
+# uploaded the secrets to, and the uploaded copies are removed however this ends.
 
 set -euo pipefail
+
+SECRETS_DIR="${SECRETS_DIR:-}"
+SECRET_FILES=(agent.env auto-respawn-wallet.json google-oauth-client.json)
+clear_secrets() {
+  local f
+  for f in "${SECRET_FILES[@]}"; do rm -f "$SECRETS_DIR/$f"; done
+}
+if [ -n "$SECRETS_DIR" ]; then
+  trap clear_secrets EXIT
+  trap 'exit 1' HUP INT TERM
+fi
 
 case "${1:-}" in
   "") check=false ;;
@@ -25,6 +39,7 @@ fi
 
 AGENT=autonomys
 AGENT_UID="$(id -u "$AGENT")"
+OPENCLAW="/home/$AGENT/.openclaw"
 GATEWAY_UNIT="/home/$AGENT/.config/systemd/user/openclaw-gateway.service"
 
 drift=false
@@ -33,6 +48,9 @@ drift=false
 # itself: a symlink the agent planted would turn a root write into a write to
 # any file on the box. Every read and write in that home runs as the agent.
 as_agent() { sudo -H -u "$AGENT" XDG_RUNTIME_DIR="/run/user/$AGENT_UID" "$@"; }
+# Same, with a umask that keeps any file or directory the command creates private.
+# shellcheck disable=SC2016 # $0 and $@ belong to the agent's shell
+as_agent_private() { as_agent sh -c 'umask 077 && exec "$0" "$@"' "$@"; }
 
 fail() {
   echo "deploy.sh: $*" >&2
@@ -146,12 +164,111 @@ gateway_unit_loaded() {
   fi
 }
 
+# Every uploaded secret is checked before anything on the box changes. No check
+# prints a value.
+validate_secrets() {
+  local f
+  for f in "${SECRET_FILES[@]}"; do
+    [ -f "$SECRETS_DIR/$f" ] || fail "$f was not uploaded to $SECRETS_DIR"
+  done
+  grep -q -E '^[A-Za-z_][A-Za-z0-9_]*=' "$SECRETS_DIR/agent.env" ||
+    fail "agent.env holds no KEY=value lines"
+  if awk '!/^[[:space:]]*(#.*)?$/ && !/^[A-Za-z_][A-Za-z0-9_]*=/ { bad = 1 } END { exit !bad }' "$SECRETS_DIR/agent.env"; then
+    fail "agent.env has a line that is not KEY=value, a comment or blank"
+  fi
+  jq -e 'type == "object"' "$SECRETS_DIR/auto-respawn-wallet.json" >/dev/null 2>&1 ||
+    fail "auto-respawn-wallet.json is not a JSON object"
+  OAUTH_CLIENT_ID="$(jq -r '(.installed // .web // {}).client_id // empty' "$SECRETS_DIR/google-oauth-client.json" 2>/dev/null || true)"
+  [[ $OAUTH_CLIENT_ID =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] ||
+    fail "google-oauth-client.json holds no Google OAuth client ID"
+}
+
+# Root reads the uploaded copy in the deploy user's own directory, and the agent
+# writes it into its home, keeping the file it replaces. Sets secret_state.
+install_secret() {
+  local name="$1" staged="$SECRETS_DIR/$2" dest="$3" verb=replace
+  if as_agent test -f "$dest" && as_agent cat "$dest" | cmp -s - "$staged"; then
+    secret_state=ok
+    report ok "$name"
+    return
+  fi
+  as_agent test -f "$dest" || verb=create
+  if $check; then
+    secret_state=drift
+    drift=true
+    report drift "$name: would $verb $dest"
+    return
+  fi
+  as_agent_private mkdir -p "$(dirname "$dest")"
+  if [ $verb = replace ]; then
+    as_agent cp -p "$dest" "$dest.deploy-bak"
+  fi
+  as_agent rm -f "$dest.deploy-new"
+  as_agent_private tee "$dest.deploy-new" <"$staged" >/dev/null
+  as_agent mv -f "$dest.deploy-new" "$dest"
+  secret_state=changed
+  if [ $verb = replace ]; then
+    report changed "$name: replaced $dest; previous kept as $dest.deploy-bak"
+  else
+    report changed "$name: created $dest"
+  fi
+}
+
+# Names the keys that differ between the box's .env ($2) and the upload ($1),
+# never their values.
+env_key_changes() {
+  {
+    printf '\001old\n'
+    as_agent cat "$2" 2>/dev/null || true
+    printf '\n\001new\n'
+    cat "$1"
+  } | awk '
+    $0 == "\001old" { side = "old"; next }
+    $0 == "\001new" { side = "new"; next }
+    /^[A-Za-z_][A-Za-z0-9_]*=/ {
+      k = substr($0, 1, index($0, "=") - 1)
+      v = substr($0, index($0, "=") + 1)
+      if (side == "old") { old[k] = v; next }
+      seen[k] = 1
+      if (!(k in old)) print "added " k
+      else if (old[k] != v) print "changed " k
+    }
+    END { for (k in old) if (!(k in seen)) print "removed " k }' | sort -u
+}
+
+agent_env() {
+  local dest="$OPENCLAW/.env" changes
+  changes="$(env_key_changes "$SECRETS_DIR/agent.env" "$dest")"
+  install_secret "agent .env" agent.env "$dest"
+  [ "$secret_state" = ok ] && return
+  local line
+  while read -r line; do
+    if [ -n "$line" ]; then echo "         $line"; fi
+  done <<<"$changes"
+  echo "         the gateway reads .env when it starts, so this applies at its next restart"
+  if grep -q '^removed ' <<<"$changes"; then
+    echo "         a removed key stays set if $OPENCLAW/gateway.systemd.env still holds it, until the next openclaw gateway install"
+  fi
+}
+
 if $check; then
   echo "check only: nothing on the box will change"
 fi
 
+if [ -n "$SECRETS_DIR" ]; then
+  validate_secrets
+fi
+
 gateway_path
 gateway_unit_loaded
+
+if [ -n "$SECRETS_DIR" ]; then
+  agent_env
+  install_secret "auto-respawn wallet" auto-respawn-wallet.json "$OPENCLAW/auto-respawn/wallets/0xautonomys.json"
+  install_secret "Google OAuth client" google-oauth-client.json "$OPENCLAW/credentials/client_secret_$OAUTH_CLIENT_ID.json"
+else
+  report skipped "secrets: no SECRETS_DIR, so .env, the wallet and the OAuth client were not compared"
+fi
 
 if $check && $drift; then
   exit 1
