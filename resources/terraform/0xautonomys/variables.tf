@@ -57,3 +57,14 @@ variable "security_group_name" {
   type        = string
   default     = "launch-wizard-4"
 }
+
+variable "ssh_user" {
+  description = "User Terraform connects as to run deploy.sh"
+  type        = string
+  default     = "ubuntu"
+}
+
+variable "ssh_agent_identity" {
+  description = "AWS SSH key's public key that is loaded into SSH-Agent"
+  type        = string
+}
