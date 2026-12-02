@@ -8,7 +8,7 @@ Terraform project for the **0xAutonomys** EC2 instance — an [OpenClaw](https:/
 
 | Resource | Description |
 |----------|-------------|
-| `aws_instance.this` | t3.medium EC2, Ubuntu 24.04 LTS, 20GB gp3 |
+| `aws_instance.zeroxautonomys` | t3.medium EC2, Ubuntu 24.04 LTS, 20GB gp3 |
 | `aws_security_group.this` | SSH ingress (currently open), all egress |
 | `aws_eip.this` | Elastic IP for stable public address |
 
@@ -31,15 +31,13 @@ The `cloud-init.yaml` configures the OS on first boot:
 
 These require interactive setup or contain secrets:
 
-1. **nvm + Node.js 24** — Install under `autonomys` user
-2. **OpenClaw** — `npm install -g openclaw && openclaw onboard` (interactive wizard)
-3. **`.env` file** — Create at `/home/autonomys/.openclaw/.env` (chmod 600)
-4. **systemd override** — Drop-in for EnvironmentFile
-5. **openclaw symlink** — `/usr/local/bin/openclaw` -> nvm binary
-6. **Telegram pairing** — Via OpenClaw onboarding
-7. **Google OAuth** — Client secret JSON at `/home/autonomys/.openclaw/credentials/`
-8. **Workspace files** — `SOUL.md`, `HEARTBEAT.md`, skills
-9. **Cron job** — Disk usage alert via Telegram (under `ubuntu` user)
+1. **OpenClaw**: `sudo npm install -g openclaw@2026.5.4` on the system Node, then `openclaw onboard` as `autonomys` (interactive wizard)
+2. **`.env` file**: Create at `/home/autonomys/.openclaw/.env` (chmod 600)
+3. **systemd override**: Drop-in for EnvironmentFile
+4. **Telegram pairing**: Via OpenClaw onboarding
+5. **Google OAuth**: Client secret JSON at `/home/autonomys/.openclaw/credentials/`
+6. **Workspace files**: `SOUL.md`, `HEARTBEAT.md`, skills
+7. **Cron job**: Disk usage alert via Telegram (under `ubuntu` user)
 
 ## Prerequisites
 
@@ -47,6 +45,7 @@ These require interactive setup or contain secrets:
 - AWS credentials with EC2/VPC/EIP permissions
 - Terraform Cloud access (org: `subspace-sre`)
 - SSH key pair `0xautonomys` already registered in AWS (private key in password manager)
+- `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` and `INFISICAL_INFRA_PROJECT_ID` set in the environment. `manage.sh` exits without them, even though this project fetches nothing from Infisical.
 
 ## Setup
 
@@ -60,7 +59,7 @@ Create `user.auto.tfvars` with your AWS credentials:
 
 ```bash
 cp user.auto.tfvars.example user.auto.tfvars
-# Edit user.auto.tfvars with your AWS access key, secret key, and subnet ID
+# Edit user.auto.tfvars with your AWS access key and secret key
 ```
 
 ### 3. Plan and Apply
@@ -76,41 +75,36 @@ cp user.auto.tfvars.example user.auto.tfvars
 After Terraform provisioning (or on an existing instance), complete these steps as the `autonomys` user:
 
 ```bash
-# SSH in as autonomys
+# 1. Install OpenClaw on the system Node (as ubuntu, with sudo)
+ssh 0xautonomys
+sudo npm install -g openclaw@2026.5.4
+
+# SSH in as autonomys for the rest
 ssh 0xautonomys-agent
 
-# 1. Install nvm
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-source ~/.bashrc
-
-# 2. Install Node.js 24 (LTS)
-nvm install 24
-
-# 3. Install OpenClaw
-npm install -g openclaw
-
-# 4. Create the symlink (as ubuntu user, with sudo)
-# ssh 0xautonomys
-# sudo ln -sf /home/autonomys/.nvm/versions/node/v24.x.x/bin/openclaw /usr/local/bin/openclaw
-
-# 5. Run onboarding (interactive)
+# 2. Run onboarding (interactive)
 openclaw onboard
 # - Select gateway mode
 # - Configure Telegram channel
 # - Set model to anthropic/claude-sonnet-4-6
 
-# 6. Create .env file
+# 3. Create .env file
 cat > ~/.openclaw/.env << 'EOF'
 ANTHROPIC_API_KEY=<secret>
 TELEGRAM_BOT_TOKEN=<secret>
 TELEGRAM_APPROVAL_CHAT_ID=<secret>
 AUTO_DRIVE_API_KEY=<secret>
-GOOGLE_CLIENT_ID=<secret>
-GOOGLE_CLIENT_SECRET=<secret>
+GOG_ACCOUNT=<secret>
+GOG_KEYRING_PASSWORD=<secret>
+GITHUB_TOKEN=<secret>
+MOLTBOOK_API_KEY=<secret>
+SLACK_BOT_TOKEN=<secret>
+SLACK_APP_TOKEN=<secret>
+AUTO_RESPAWN_PASSPHRASE=<secret>
 EOF
 chmod 600 ~/.openclaw/.env
 
-# 7. Add systemd override for EnvironmentFile
+# 4. Add systemd override for EnvironmentFile
 mkdir -p ~/.config/systemd/user/openclaw-gateway.service.d
 cat > ~/.config/systemd/user/openclaw-gateway.service.d/override.conf << 'EOF'
 [Service]
@@ -119,34 +113,44 @@ EOF
 systemctl --user daemon-reload
 systemctl --user restart openclaw-gateway
 
-# 8. Place workspace files
+# 5. Place workspace files
 # - ~/.openclaw/workspace/SOUL.md
 # - ~/.openclaw/workspace/HEARTBEAT.md
-# - ~/.openclaw/workspace/skills/auto-drive/
+# - ~/.openclaw/workspace/skills/ (auto-memory, auto-respawn, engagement-tracker)
 
-# 9. Set up cron job (as ubuntu user, not autonomys)
+# 6. Set up cron job (as ubuntu user, not autonomys)
 # ssh 0xautonomys
 # crontab -e
 # Add disk usage alert (see spec for full cron line)
 
-# 10. Google OAuth setup
+# 7. Google OAuth setup
 # Place client_secret_*.json in ~/.openclaw/credentials/
 ```
 
 ## Secrets Reference
 
-These secrets are NOT stored in the repo. They must be provisioned manually:
+These secrets are NOT stored in the repo. They must be provisioned manually. Box paths are under `/home/autonomys` unless marked, and a secret kept in more than one place must be changed in each when it is rotated:
 
 | Secret | Location | Source |
 |--------|----------|--------|
-| AWS credentials | `common.auto.tfvars` | Infisical |
+| AWS credentials | `user.auto.tfvars` | Your own AWS credentials (not in Infisical) |
 | SSH private key | `~/.ssh/0xautonomys.pem` | Password manager |
 | `ANTHROPIC_API_KEY` | `.openclaw/.env` | Anthropic console |
-| `TELEGRAM_BOT_TOKEN` | `.openclaw/.env` | BotFather |
+| `TELEGRAM_BOT_TOKEN` | `.openclaw/.env`, `ubuntu`'s crontab | BotFather |
+| `TELEGRAM_APPROVAL_CHAT_ID` | `.openclaw/.env`, `ubuntu`'s crontab | Telegram |
 | `AUTO_DRIVE_API_KEY` | `.openclaw/.env` | Auto Drive |
-| `GOOGLE_CLIENT_ID` | `.openclaw/.env` | Google Cloud console |
-| `GOOGLE_CLIENT_SECRET` | `.openclaw/.env` | Google Cloud console |
-| Google OAuth JSON | `.openclaw/credentials/` | Google Cloud console |
+| `GOG_ACCOUNT` | `.openclaw/.env` | The agent's Google account |
+| `GOG_KEYRING_PASSWORD` | `.openclaw/.env` | Chosen at gog setup, encrypts gog's token keyring |
+| `GITHUB_TOKEN` | `.openclaw/.env`, `.git-credentials` | GitHub |
+| `MOLTBOOK_API_KEY` | `.openclaw/.env`, `.config/moltbook/credentials.json` | Moltbook |
+| `SLACK_BOT_TOKEN` | `.openclaw/.env` | Slack app settings |
+| `SLACK_APP_TOKEN` | `.openclaw/.env` | Slack app settings |
+| `AUTO_RESPAWN_PASSPHRASE` | `.openclaw/.env` | Chosen with the wallet, unlocks the wallet keyfile |
+| Wallet keyfile | `.openclaw/auto-respawn/wallets/0xautonomys.json` | The auto-respawn skill's wallet |
+| Google OAuth JSON | `.openclaw/credentials/`, `.config/gogcli/credentials.json` | Google Cloud console |
+| gog OAuth tokens | `.config/gogcli/keyring/` | `gog auth` sign-in as `GOG_ACCOUNT` |
+
+`openclaw gateway install` also copies `.env` into `.openclaw/gateway.systemd.env`. The override's `EnvironmentFile` loads `.env` after it, so `.env` wins.
 
 ## Validation
 

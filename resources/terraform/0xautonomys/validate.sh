@@ -76,8 +76,8 @@ check "autonomys SSH authorized_keys" \
 echo ""
 echo "[Node.js]"
 check "System Node.js installed" "/usr/bin/node --version" "v22"
-check "openclaw symlink exists" \
-  "ls -la /usr/local/bin/openclaw 2>/dev/null || echo missing" "/home/autonomys/.nvm"
+check "OpenClaw installed on the system Node" \
+  "ls -la /usr/bin/openclaw 2>/dev/null || echo missing" "lib/node_modules/openclaw"
 
 # --- journald ---
 echo ""
@@ -118,8 +118,12 @@ check "SOUL.md" \
   "sudo test -f /home/autonomys/.openclaw/workspace/SOUL.md && echo exists" "exists"
 check "HEARTBEAT.md" \
   "sudo test -f /home/autonomys/.openclaw/workspace/HEARTBEAT.md && echo exists" "exists"
-check "Auto Drive skill" \
-  "sudo test -d /home/autonomys/.openclaw/workspace/skills/auto-drive && echo exists" "exists"
+check "auto-memory skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/auto-memory/SKILL.md && echo exists" "exists"
+check "auto-respawn skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/auto-respawn/SKILL.md && echo exists" "exists"
+check "engagement-tracker skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/engagement-tracker/SKILL.md && echo exists" "exists"
 
 # --- Cron ---
 echo ""
