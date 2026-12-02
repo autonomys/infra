@@ -180,14 +180,17 @@ install_binaries() {
 
 # Appends a command's output to a log file a line at a time. launchd keeps a
 # StandardErrorPath file open for the life of the job, so newsyslog could rotate
-# it away but the job would keep writing to the rotated file.
+# it away but the job would keep writing to the rotated file. The command
+# replaces the shell, so launchd signals it and waits for it to exit, and the
+# reader ignores SIGTERM and reads to the end. Otherwise a stopping job loses
+# its shutdown output, and a Go program writing it is killed by SIGPIPE before
+# it has saved its state.
 logged_wrapper() {
   cat <<'EOF'
 #!/bin/bash
-set -o pipefail
 log=$1
 shift
-"$@" 2>&1 | while IFS= read -r line; do printf '%s\n' "$line" >>"$log"; done
+exec "$@" > >(trap '' TERM; while IFS= read -r line; do printf '%s\n' "$line" >>"$log"; done) 2>&1
 EOF
 }
 
@@ -405,9 +408,17 @@ install_files() {
 
 start_daemons() {
   echo "==> Starting the agent"
-  local label
+  local label waited
   for label in $LABELS; do
     launchctl bootout "system/$label" 2>/dev/null || true
+    # bootout returns while the job is still shutting down, and bootstrapping
+    # it before it has gone fails. launchd kills it after 20 seconds.
+    waited=0
+    while launchctl print "system/$label" >/dev/null 2>&1; do
+      [ "$waited" -lt 30 ] || die "$label was still running 30 seconds after launchctl bootout."
+      sleep 1
+      waited=$((waited + 1))
+    done
     launchctl bootstrap system "/Library/LaunchDaemons/$label.plist"
   done
 }
