@@ -21,7 +21,7 @@ The script downloads each component at a version and SHA-256 pinned in it. The v
 | `/usr/local/autonomys/host-agent/bin/` | The binaries; `logged`, which appends a job's output to its log a line at a time so the log can be rotated; and a `smartctl` wrapper that leaves out the error-log read Apple's SSDs refuse, which otherwise makes smartctl_exporter drop the disk |
 | `/usr/local/autonomys/host-agent/etc/` | `scrape.yml` and `config.alloy` |
 | `/usr/local/autonomys/host-agent/credentials/` | The write credential, readable by `_hostagent` only |
-| `/usr/local/autonomys/host-agent/textfiles/` | `disks.prom` (`node_disks_expected 1`), which DiskMissing compares with the disks smartctl sees |
+| `/usr/local/autonomys/host-agent/textfiles/` | `disks.prom` (`node_disks_expected 1`), which DiskMissing compares with the disks smartctl_exporter has a SMART reading for |
 | `/Library/LaunchDaemons/xyz.autonomys.*.plist` | The five jobs above |
 | `/var/log/autonomys/` | `auth.ndjson` and a log per job, rotated at 10 MB by `/etc/newsyslog.d/xyz.autonomys.host-agent.conf` |
 
