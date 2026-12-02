@@ -36,8 +36,12 @@ tests:
   - name: a disk dropping off the bus
     interval: 1m
     input_series:
-      - series: 'smartctl_devices{host="h1", job="smartctl"}'
-        values: "2x5 1x20"
+      - series: 'up{host="h1", job="smartctl"}'
+        values: "1x25"
+      - series: 'smartctl_device_smart_status{host="h1", job="smartctl", device="nvme0"}'
+        values: "1x25"
+      - series: 'smartctl_device_smart_status{host="h1", job="smartctl", device="nvme1"}'
+        values: "1x5"
       - series: 'node_disks_expected{host="h1", job="node"}'
         values: "2x25"
     alert_rule_test:
@@ -51,14 +55,18 @@ tests:
         exp_alerts:
           - exp_labels: {host: h1, severity: critical}
             exp_annotations:
-              summary: "smartctl sees 1 disk(s), fewer than this server should have"
+              summary: "1 disk(s) report SMART data, fewer than this server should have"
 
   - name: a missing disk while a server's series exist twice
     interval: 1m
     input_series:
-      - series: 'smartctl_devices{host="h1", job="smartctl", instance="127.0.0.1:9633"}'
+      - series: 'up{host="h1", job="smartctl", instance="127.0.0.1:9633"}'
         values: "1x20"
-      - series: 'smartctl_devices{host="h1", job="smartctl", instance="h1"}'
+      - series: 'up{host="h1", job="smartctl", instance="h1"}'
+        values: "1x20"
+      - series: 'smartctl_device_smart_status{host="h1", job="smartctl", instance="127.0.0.1:9633", device="nvme0"}'
+        values: "1x20"
+      - series: 'smartctl_device_smart_status{host="h1", job="smartctl", instance="h1", device="nvme0"}'
         values: "1x20"
       - series: 'node_disks_expected{host="h1", job="node", instance="127.0.0.1:9100"}'
         values: "2x20"
@@ -71,7 +79,44 @@ tests:
         exp_alerts:
           - exp_labels: {host: h1, severity: critical}
             exp_annotations:
-              summary: "smartctl sees 1 disk(s), fewer than this server should have"
+              summary: "1 disk(s) report SMART data, fewer than this server should have"
+
+  # As on a Mac, whose exporter is given its disk and reports smartctl_devices 1
+  # whether or not it can read it
+  - name: an exporter that answers but reads no disk
+    interval: 1m
+    input_series:
+      - series: 'up{host="m1", job="smartctl"}'
+        values: "1x20"
+      - series: 'smartctl_devices{host="m1", job="smartctl"}'
+        values: "1x20"
+      - series: 'node_disks_expected{host="m1", job="node"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        groupname: disks
+        alertname: DiskMissing
+        exp_alerts: []
+      - eval_time: 15m
+        groupname: disks
+        alertname: DiskMissing
+        exp_alerts:
+          - exp_labels: {host: m1, severity: critical}
+            exp_annotations:
+              summary: "0 disk(s) report SMART data, fewer than this server should have"
+
+  - name: a server whose smartctl exporter is down
+    interval: 1m
+    input_series:
+      - series: 'up{host="h2", job="smartctl"}'
+        values: "0x20"
+      - series: 'node_disks_expected{host="h2", job="node"}'
+        values: "2x20"
+    alert_rule_test:
+      - eval_time: 15m
+        groupname: disks
+        alertname: DiskMissing
+        exp_alerts: []
 
   - name: SMART failure, but not wear
     interval: 1m
@@ -135,6 +180,24 @@ tests:
         values: "1x5 0x20"
       - series: 'smartctl_device_smart_status{host="h1", device="sdb"}'
         values: "1x25"
+      # an Apple SSD that has started on its spare, against its 99% threshold
+      - series: 'smartctl_device_smart_status{host="m1", device="disk0"}'
+        values: "1x25"
+      - series: 'smartctl_device_critical_warning{host="m1", device="disk0"}'
+        values: "0x25"
+      - series: 'smartctl_device_available_spare{host="m1", device="disk0"}'
+        values: "100x5 99x20"
+      - series: 'smartctl_device_available_spare_threshold{host="m1", device="disk0"}'
+        values: "99x25"
+      # an Apple SSD whose firmware reports its spare below the threshold
+      - series: 'smartctl_device_smart_status{host="m2", device="disk0"}'
+        values: "1x5 0x20"
+      - series: 'smartctl_device_critical_warning{host="m2", device="disk0"}'
+        values: "0x5 1x20"
+      - series: 'smartctl_device_available_spare{host="m2", device="disk0"}'
+        values: "99x5 98x20"
+      - series: 'smartctl_device_available_spare_threshold{host="m2", device="disk0"}'
+        values: "99x25"
     alert_rule_test:
       - eval_time: 5m
         groupname: disks
@@ -162,6 +225,9 @@ tests:
           - exp_labels: {host: h1, device: sda, severity: critical}
             exp_annotations:
               summary: "sda fails its SMART health check"
+          - exp_labels: {host: m2, device: disk0, severity: critical}
+            exp_annotations:
+              summary: "disk0 fails its SMART health check"
 
   - name: media errors alert on a rise, not on old errors
     interval: 1h
@@ -228,6 +294,17 @@ tests:
         values: "91x40"
       - series: 'smartctl_device_available_spare_threshold{host="h1", device="nvme1"}'
         values: "10x40"
+      # an Apple SSD with all its spare left, against its 99% threshold
+      - series: 'smartctl_device_available_spare{host="m1", device="disk0"}'
+        values: "100x40"
+      - series: 'smartctl_device_available_spare_threshold{host="m1", device="disk0"}'
+        values: "99x40"
+      # an Apple SSD that has started on its spare, which SmartFailed leaves to
+      # the firmware
+      - series: 'smartctl_device_available_spare{host="m2", device="disk0"}'
+        values: "100x10 99x30"
+      - series: 'smartctl_device_available_spare_threshold{host="m2", device="disk0"}'
+        values: "99x40"
     alert_rule_test:
       - eval_time: 1h
         groupname: disks
@@ -240,6 +317,9 @@ tests:
           - exp_labels: {host: h1, device: nvme0, severity: warning}
             exp_annotations:
               summary: "nvme0 has 20% of its spare blocks left, close to its replacement threshold"
+          - exp_labels: {host: m2, device: disk0, severity: warning}
+            exp_annotations:
+              summary: "disk0 has 99% of its spare blocks left, close to its replacement threshold"
 
   - name: a SATA disk's uncorrectable count rising
     interval: 1h
@@ -293,6 +373,27 @@ tests:
           - exp_labels: {host: h1, mountpoint: /srv, fstype: ext4, severity: warning}
             exp_annotations:
               summary: "/srv has 5% free"
+
+  - name: a Mac's data volume almost full alerts once
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{host="m1", mountpoint="/System/Volumes/Data", fstype="apfs"}'
+        values: "5x40"
+      - series: 'node_filesystem_size_bytes{host="m1", mountpoint="/System/Volumes/Data", fstype="apfs"}'
+        values: "100x40"
+      # the other volumes in the same container report the same space
+      - series: 'node_filesystem_avail_bytes{host="m1", mountpoint="/", fstype="apfs"}'
+        values: "5x40"
+      - series: 'node_filesystem_size_bytes{host="m1", mountpoint="/", fstype="apfs"}'
+        values: "100x40"
+    alert_rule_test:
+      - eval_time: 30m
+        groupname: disks
+        alertname: FilesystemNearlyFull
+        exp_alerts:
+          - exp_labels: {host: m1, mountpoint: /System/Volumes/Data, fstype: apfs, severity: warning}
+            exp_annotations:
+              summary: "/System/Volumes/Data has 5% free"
 
   - name: a server going quiet
     interval: 1m

@@ -171,7 +171,8 @@ with what smartctl sees.
 The monitoring project's vmauth holds the same pair as `vmetrics_fleet_username`
 and `vmetrics_fleet_password`. Change it there and apply, then change it here and
 apply. Between the two applies the agents' writes are refused, and each buffers
-up to 1 GB, which it sends once it has the new credential.
+up to 1 GB, which it sends once it has the new credential. macOS hosts take the
+new credential by hand; see below.
 
 ### Removing a server
 
@@ -185,6 +186,13 @@ cd ~/deploy/host-agent && docker compose down --volumes
 ServerSilent fires for it 15 minutes later and keeps firing until its record is
 deleted on the monitoring host, as in the monitoring README's
 [Forgetting a server](../monitoring/README.md#forgetting-a-server).
+
+## macOS hosts
+
+macOS hosts aren't in `local.agents`. They run the same components natively
+under launchd, installed by hand with `scripts/macos-host-agent.sh`; see
+[its runbook](../../../scripts/macos-host-agent.md). Keep its pinned versions in
+step with `local.images`.
 
 ## Rules for these hosts
 
