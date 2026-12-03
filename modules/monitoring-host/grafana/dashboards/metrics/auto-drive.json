@@ -1048,7 +1048,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Finalized uploads in the time range (metric).",
+      "description": "Finalized mainnet uploads in the time range (metric), each file in a folder counted once. Pinned to mainnet so it compares with the log-based panels in this row.",
       "id": 56,
       "type": "stat",
       "title": "Uploaded",
@@ -1100,7 +1100,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?mainnet\", type=\"upload\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1242,7 +1242,7 @@
         "type": "datasource",
         "uid": "-- Mixed --"
       },
-      "description": "Processed divided by uploaded in the time range. Can read slightly above or below 100% at the edges of the range because processing lags upload. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "description": "Processed divided by uploaded in the time range. Can read slightly above or below 100% at the edges of the range because processing lags upload. Folder uploads push it above 100%: a folder of N files counts as N uploads but N+1 processed, because the folder itself is migrated too. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
       "id": 59,
       "type": "stat",
       "title": "Processed share",
@@ -1302,7 +1302,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?mainnet\", type=\"upload\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1338,7 +1338,7 @@
         "type": "datasource",
         "uid": "-- Mixed --"
       },
-      "description": "Ready for archival divided by uploaded in the time range. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "description": "Ready for archival divided by uploaded in the time range. Folder uploads pull it down: a folder of N files counts as N uploads but becomes 1 object ready for archival, so this share is only near 100% when uploads are single files. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
       "id": 60,
       "type": "stat",
       "title": "Ready-for-archival share",
@@ -1398,7 +1398,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?mainnet\", type=\"upload\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1434,7 +1434,7 @@
         "type": "datasource",
         "uid": "-- Mixed --"
       },
-      "description": "Uploaded minus processed in the time range. A rising number means the worker is falling behind. Small values near the end of the range are normal lag. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "description": "Uploaded minus processed in the time range. A rising number means the worker is falling behind. Small values near the end of the range are normal lag. Each folder upload lowers it by one, because the folder itself is migrated too, so it can go below zero. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
       "id": 61,
       "type": "stat",
       "title": "Uploaded but not processed",
@@ -1494,7 +1494,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?mainnet\", type=\"upload\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1530,7 +1530,7 @@
         "type": "datasource",
         "uid": "-- Mixed --"
       },
-      "description": "Count per rolling hour. The three lines should track each other; a gap that keeps growing means a stage is stuck. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "description": "Count per rolling hour. The three lines should track each other; a gap that keeps growing means a stage is stuck. Folder uploads separate the lines: a folder of N files is N uploaded, N+1 processed and 1 ready for archival. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
       "id": 62,
       "type": "timeseries",
       "title": "Pipeline per hour: uploaded, processed, ready for archival",
@@ -1599,7 +1599,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[1h]))",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?mainnet\", type=\"upload\"}[1h]))",
           "legendFormat": "uploaded",
           "range": true,
           "instant": false,
