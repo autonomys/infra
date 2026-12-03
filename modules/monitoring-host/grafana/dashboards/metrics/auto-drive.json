@@ -589,12 +589,1419 @@
       "type": "stat"
     },
     {
+      "type": "row",
+      "title": "Upload load: how much data comes in",
+      "id": 48,
       "collapsed": false,
+      "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 9
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Total finalized upload bytes in the time range divided by the hours in the range.",
+      "id": 49,
+      "type": "stat",
+      "title": "Average uploaded per hour",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range])) / ($__range_s / 3600)",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Most bytes uploaded in any rolling 60-minute window in the time range.",
+      "id": 50,
+      "type": "stat",
+      "title": "Busiest hour",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max_over_time(sum(sum_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[1h]))[$__range:5m])",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Finalized uploads in the time range divided by the hours in the range.",
+      "id": 51,
+      "type": "stat",
+      "title": "Uploads per hour, average",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range])) / ($__range_s / 3600)",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Finalized upload bytes divided by finalized uploads in the time range.",
+      "id": 52,
+      "type": "stat",
+      "title": "Average upload size",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range])) / sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Bytes of finalized uploads in the 60 minutes before each point. Read a bar as \"MB uploaded in that hour\".",
+      "id": 53,
+      "type": "timeseries",
+      "title": "Uploaded per hour",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "bytes",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[1h]))",
+          "legendFormat": "uploaded",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Number of finalized uploads in the 60 minutes before each point.",
+      "id": 54,
+      "type": "timeseries",
+      "title": "Uploads per hour",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 14
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[1h]))",
+          "legendFormat": "uploads",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Upload pipeline: processed, published, ready for archival (mainnet logs)",
+      "id": 55,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Finalized uploads in the time range (metric).",
+      "id": 56,
+      "type": "stat",
+      "title": "Uploaded",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Uploads whose file nodes were migrated by the backend worker (log line \"Migrated N distinct nodes\"). Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 57,
+      "type": "stat",
+      "title": "Processed",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"Migrated\" |= \"distinct nodes\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Objects the archival reconciliation found ready for archival (sum of N in \"Found N objects ready for archival\"). Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 58,
+      "type": "stat",
+      "title": "Ready for archival",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"ready for archival\" | regexp `Found (?P<n>\\d+) objects ready` | unwrap n [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Processed divided by uploaded in the time range. Can read slightly above or below 100% at the edges of the range because processing lags upload. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 59,
+      "type": "stat",
+      "title": "Processed share",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.98
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"Migrated\" |= \"distinct nodes\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "refId": "B",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$B / $A",
+          "refId": "D"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Ready for archival divided by uploaded in the time range. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 60,
+      "type": "stat",
+      "title": "Ready-for-archival share",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.98
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"ready for archival\" | regexp `Found (?P<n>\\d+) objects ready` | unwrap n [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "refId": "C",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$C / $A",
+          "refId": "D"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Uploaded minus processed in the time range. A rising number means the worker is falling behind. Small values near the end of the range are normal lag. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 61,
+      "type": "stat",
+      "title": "Uploaded but not processed",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 23
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"Migrated\" |= \"distinct nodes\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "refId": "B",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$A - $B",
+          "refId": "D"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Count per rolling hour. The three lines should track each other; a gap that keeps growing means a stage is stuck. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 62,
+      "type": "timeseries",
+      "title": "Pipeline per hour: uploaded, processed, ready for archival",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time(auto_drive_interactions_size{chain=~\"(chain=)?$chain\", type=\"upload\"}[1h]))",
+          "legendFormat": "uploaded",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"Migrated\" |= \"distinct nodes\" [1h]))",
+          "legendFormat": "processed",
+          "queryType": "range",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-worker\"} |= \"ready for archival\" | regexp `Found (?P<n>\\d+) objects ready` | unwrap n [1h]))",
+          "legendFormat": "ready for archival",
+          "queryType": "range",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "File nodes whose on-chain publish transaction was recorded, and publish transactions that settled successfully or failed, per rolling hour. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 63,
+      "type": "timeseries",
+      "title": "Publishing per hour",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "transactions success=false"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-publish-worker\"} |= \"Node published transaction details updated\" [1h]))",
+          "legendFormat": "nodes published",
+          "queryType": "range",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (outcome) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-publish-worker\"} |= \"settled: success=\" | regexp `success=(?P<outcome>\\w+)` [1h]))",
+          "legendFormat": "transactions success={{outcome}}",
+          "queryType": "range",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Failed publish transactions divided by all settled publish transactions, per rolling hour. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 64,
+      "type": "timeseries",
+      "title": "Publish transaction failure share",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "percentunit",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-publish-worker\"} |= \"settled: success=\" |= \"success=false\" [1h])) / sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-publish-worker\"} |= \"settled: success=\" [1h]))",
+          "legendFormat": "failure share",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Health, in plain language",
+      "id": 65,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Share of API requests answered with a 5xx status, per interval. The Overview stat shows the same number for the whole range.",
+      "id": 66,
+      "type": "timeseries",
+      "title": "Server-error share over time",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "percentunit",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_gt_over_time(auto_drive_api_request_status{chain=~\"(chain=)?$chain\"}[$__interval], 499)) / sum(count_over_time(auto_drive_api_request_status{chain=~\"(chain=)?$chain\"}[$__interval]))",
+          "legendFormat": "5xx share",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "WARN and ERROR log lines from the backend worker and publish worker per rolling hour. A jump usually comes before stuck uploads. Counted from Loki logs of the mainnet backend (host auto-drive), so it ignores the chain variable and breaks if the log message changes. Replace with an Auto Drive metric once one exists.",
+      "id": 67,
+      "type": "timeseries",
+      "title": "Worker warnings and errors per hour",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 44
+      },
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "mappings": [],
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "barAlignment": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (compose_service, level) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=~\"backend-worker|backend-publish-worker\"} | json | level=~\"ERROR|WARN\" [1h]))",
+          "legendFormat": "{{compose_service}} {{level}}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 52
       },
       "id": 10,
       "panels": [],
@@ -722,7 +2129,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 10
+        "y": 53
       },
       "id": 11,
       "interval": "1m",
@@ -816,7 +2223,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 10
+        "y": 53
       },
       "id": 12,
       "interval": "1m",
@@ -881,7 +2288,7 @@
         "h": 12,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 61
       },
       "id": 13,
       "interval": "1m",
@@ -968,7 +2375,7 @@
         "h": 12,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 61
       },
       "id": 14,
       "interval": "1m",
@@ -1032,7 +2439,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 73
       },
       "id": 15,
       "panels": [],
@@ -1105,7 +2512,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 74
       },
       "id": 16,
       "interval": "1m",
@@ -1205,7 +2612,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 31
+        "y": 74
       },
       "id": 17,
       "interval": "1m",
@@ -1319,7 +2726,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 39
+        "y": 82
       },
       "id": 18,
       "interval": "1m",
@@ -1428,7 +2835,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 39
+        "y": 82
       },
       "id": 19,
       "interval": "1m",
@@ -1468,7 +2875,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 90
       },
       "id": 20,
       "panels": [],
@@ -1535,7 +2942,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 48
+        "y": 91
       },
       "id": 21,
       "interval": "1m",
@@ -1629,7 +3036,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 48
+        "y": 91
       },
       "id": 22,
       "interval": "1m",
@@ -1723,7 +3130,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 48
+        "y": 91
       },
       "id": 23,
       "interval": "1m",
@@ -1763,7 +3170,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 99
       },
       "id": 24,
       "panels": [],
@@ -1830,7 +3237,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 57
+        "y": 100
       },
       "id": 25,
       "interval": "1m",
@@ -1938,7 +3345,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 57
+        "y": 100
       },
       "id": 26,
       "interval": "1m",
@@ -2046,7 +3453,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 65
+        "y": 108
       },
       "id": 27,
       "interval": "1m",
@@ -2099,7 +3506,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 116
       },
       "id": 29,
       "panels": [],
@@ -2212,7 +3619,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 74
+        "y": 117
       },
       "id": 30,
       "interval": "1m",
@@ -2307,7 +3714,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 74
+        "y": 117
       },
       "id": 31,
       "interval": "1m",
@@ -2427,7 +3834,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 82
+        "y": 125
       },
       "id": 32,
       "interval": "1m",
@@ -2498,7 +3905,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 82
+        "y": 125
       },
       "id": 33,
       "interval": "1m",
@@ -2562,7 +3969,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 90
+        "y": 133
       },
       "id": 34,
       "panels": [],
@@ -2690,7 +4097,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 91
+        "y": 134
       },
       "id": 35,
       "interval": "1m",
@@ -2785,7 +4192,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 91
+        "y": 134
       },
       "id": 47,
       "interval": "1m",
@@ -2880,7 +4287,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 91
+        "y": 134
       },
       "id": 36,
       "interval": "1m",
@@ -2974,7 +4381,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 91
+        "y": 134
       },
       "id": 37,
       "interval": "1m",
@@ -3014,7 +4421,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 99
+        "y": 142
       },
       "id": 38,
       "panels": [],
@@ -3085,7 +4492,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 100
+        "y": 143
       },
       "id": 39,
       "interval": "1m",
@@ -3182,7 +4589,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 100
+        "y": 143
       },
       "id": 40,
       "interval": "1m",
@@ -3222,7 +4629,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 108
+        "y": 151
       },
       "id": 41,
       "panels": [
@@ -3317,7 +4724,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 109
+            "y": 152
           },
           "id": 42,
           "interval": "1m",
@@ -3394,7 +4801,7 @@
             "h": 8,
             "w": 4,
             "x": 12,
-            "y": 109
+            "y": 152
           },
           "id": 43,
           "interval": "1m",
@@ -3493,7 +4900,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 109
+            "y": 152
           },
           "id": 44,
           "interval": "1m",
@@ -3553,7 +4960,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 109
+        "y": 152
       },
       "id": 45,
       "panels": [
@@ -3562,7 +4969,7 @@
             "h": 13,
             "w": 24,
             "x": 0,
-            "y": 110
+            "y": 153
           },
           "id": 46,
           "options": {
