@@ -60,8 +60,9 @@ fail() {
 report() { printf '%-8s %s\n' "$1" "$2"; }
 
 # The entries behind OpenClaw doctor's "Gateway service PATH includes version
-# managers or package managers", matched as its 2026.5.4 check matches them.
-# That check reads only the unit file, so a drop-in can't clear it.
+# managers or package managers", matched as its check matches them (the same in
+# 2026.5.4 and 2026.10.34). That check reads only the unit file, so a drop-in
+# can't clear it.
 is_version_manager_dir() {
   case "$1" in
     */.nvm/* | */.fnm/* | */.local/share/fnm/* | */.volta/* | */.asdf/* | */.n/* | \

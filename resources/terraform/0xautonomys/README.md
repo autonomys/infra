@@ -1,6 +1,6 @@
 # 0xAutonomys Infrastructure
 
-Terraform project for the **0xAutonomys** EC2 instance — an [OpenClaw](https://openclaw.ai) AI agent running on AWS.
+Terraform project for the **0xAutonomys** EC2 instance: an [OpenClaw](https://openclaw.ai) AI agent running on AWS.
 
 ## What This Manages
 
@@ -24,7 +24,7 @@ The `cloud-init.yaml` configures the OS on first boot:
 - Disable unused services (ModemManager, multipathd, fwupd, packagekit)
 - journald log rotation (500MB max, 30 day retention)
 - `autonomys` service user with sudoers entry and SSH key
-- System Node.js 22 via NodeSource
+- System Node.js 24 via NodeSource
 - Linger enabled for `autonomys` user (systemd user services)
 
 ### Automated (`deploy.sh`, safe to re-run)
@@ -38,11 +38,11 @@ See [Deploying](#deploying).
 
 These require interactive setup or aren't in the repo yet:
 
-1. **OpenClaw**: `sudo npm install -g openclaw@2026.5.4` on the system Node, then `openclaw onboard` as `autonomys` (interactive wizard)
+1. **OpenClaw**: `sudo npm install -g openclaw@2026.10.34 --allow-scripts=openclaw` on the system Node, then `openclaw onboard` as `autonomys` (interactive wizard)
 2. **systemd override**: Drop-in for EnvironmentFile
 3. **Telegram pairing**: Via OpenClaw onboarding
 4. **gog sign-in**: `gog auth` as the agent's Google account, since its tokens aren't in Infisical
-5. **Workspace files**: `SOUL.md`, `HEARTBEAT.md`, skills
+5. **Workspace files**: `SOUL.md`, `AGENTS.md`, skills
 6. **Cron job**: Disk usage alert via Telegram (under `ubuntu` user)
 
 ## Prerequisites
@@ -97,7 +97,7 @@ scp resources/terraform/0xautonomys/{agent.env,auto-respawn-wallet.json,google-o
 ssh 0xautonomys 'sudo SECRETS_DIR=/home/ubuntu/deploy/0xautonomys/secrets bash -s -- --check' < resources/terraform/0xautonomys/deploy.sh
 ```
 
-Terraform won't re-run an unchanged script, so run it by hand after `openclaw onboard` or `openclaw gateway install`. Both rewrite the gateway service, and add nvm to its PATH when run from a shell with nvm loaded:
+Terraform won't re-run an unchanged script, so run it by hand after `openclaw onboard`, `openclaw gateway install`, or a service repair accepted in `openclaw doctor`. Each rewrites the gateway service, and adds nvm to its PATH when run from a shell with nvm loaded:
 
 ```bash
 ssh 0xautonomys 'sudo bash -s' < resources/terraform/0xautonomys/deploy.sh
@@ -108,9 +108,11 @@ ssh 0xautonomys 'sudo bash -s' < resources/terraform/0xautonomys/deploy.sh
 After Terraform provisioning (or on an existing instance), complete these steps as the `autonomys` user:
 
 ```bash
-# 1. Install OpenClaw on the system Node (as ubuntu, with sudo)
+# 1. Install OpenClaw on the system Node (as ubuntu, with sudo). npm 11.16 and
+# later run only the install scripts that --allow-scripts names, so its warning
+# about other packages' scripts is expected.
 ssh 0xautonomys
-sudo npm install -g openclaw@2026.5.4
+sudo npm install -g openclaw@2026.10.34 --allow-scripts=openclaw
 
 # SSH in as autonomys for the rest
 ssh 0xautonomys-agent
@@ -138,7 +140,7 @@ systemctl --user restart openclaw-gateway
 
 # 5. Place workspace files
 # - ~/.openclaw/workspace/SOUL.md
-# - ~/.openclaw/workspace/HEARTBEAT.md
+# - ~/.openclaw/workspace/AGENTS.md
 # - ~/.openclaw/workspace/skills/ (auto-memory, auto-respawn, engagement-tracker)
 
 # 6. Set up cron job (as ubuntu user, not autonomys)
@@ -146,6 +148,29 @@ systemctl --user restart openclaw-gateway
 # crontab -e
 # Add disk usage alert (see spec for full cron line)
 ```
+
+## Upgrading OpenClaw
+
+`openclaw update` can't write to the root-owned package, so upgrades go through the system npm. Snapshot the instance first. Read the release notes between the two versions: a release can stop migrating older state, so a long jump may need intermediate versions, each followed by its own `doctor --fix`.
+
+1. As `autonomys` (`ssh -t 0xautonomys-agent`), take nvm out of the shell, since its default Node is older than OpenClaw needs. Then stop the gateway and back up its state. The backup holds the secrets, hence the umask:
+
+   ```bash
+   nvm deactivate; hash -r; umask 077
+   systemctl --user stop openclaw-gateway.service
+   tar -C ~ -czf ~/openclaw-pre-upgrade.tgz .openclaw .config/systemd/user
+   ```
+
+2. As `ubuntu`: `sudo npm install -g openclaw@<version> --allow-scripts=openclaw`.
+3. As `autonomys`: `openclaw doctor --fix`. It migrates the state and then restarts the gateway itself, so stop the gateway again before installing another version. Answer No if it offers to add `~/.nvm/current/bin` to the service PATH; it only asks because `NVM_DIR` is set in the shell.
+4. Check with `env -u NVM_DIR openclaw gateway status --deep`, a Telegram message, a Slack mention and `deploy.sh --check`.
+
+OpenClaw refuses to manage the service while `~/.config/systemd/user` or a directory above it is group or world writable, as the `autonomys` user's default umask leaves them. Run `chmod go-w` on each of those directories, not recursively.
+
+Gateway settings this setup relies on, which live in `~/.openclaw/openclaw.json` on the box:
+
+- `channels.slack.channels` is keyed by the channel's `C...` ID. OpenClaw ignores a name it can't resolve, and resolving names needs the `groups:read` scope, which the Slack app doesn't have.
+- `agents.defaults.bootstrapMaxChars` is 30000, because `AGENTS.md`, which took in the old `TOOLS.md`, is over the 20000 default and would be truncated.
 
 ## Secrets Reference
 

@@ -75,9 +75,11 @@ check "autonomys SSH authorized_keys" \
 # --- Node.js ---
 echo ""
 echo "[Node.js]"
-check "System Node.js installed" "/usr/bin/node --version" "v22"
+check "System Node.js installed" "/usr/bin/node --version" "v24"
 check "OpenClaw installed on the system Node" \
   "ls -la /usr/bin/openclaw 2>/dev/null || echo missing" "lib/node_modules/openclaw"
+check "OpenClaw version" \
+  "jq -r .version /usr/lib/node_modules/openclaw/package.json" "2026.10.34"
 
 # --- journald ---
 echo ""
@@ -114,14 +116,16 @@ check "wallet permissions (600)" \
   "sudo stat -c '%a' /home/autonomys/.openclaw/auto-respawn/wallets/0xautonomys.json" "600"
 check "Google OAuth client permissions (600)" \
   "sudo find /home/autonomys/.openclaw/credentials -maxdepth 1 -name 'client_secret_*.json' ! -perm 600 | grep -q . && echo loose || echo ok" "ok"
+check "Service directory not group or world writable" \
+  "sudo -u autonomys find /home/autonomys/.config /home/autonomys/.config/systemd /home/autonomys/.config/systemd/user -maxdepth 0 -perm /022 | grep -q . && echo writable || echo ok" "ok"
 
 # --- Workspace ---
 echo ""
 echo "[Workspace]"
 check "SOUL.md" \
   "sudo test -f /home/autonomys/.openclaw/workspace/SOUL.md && echo exists" "exists"
-check "HEARTBEAT.md" \
-  "sudo test -f /home/autonomys/.openclaw/workspace/HEARTBEAT.md && echo exists" "exists"
+check "AGENTS.md" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/AGENTS.md && echo exists" "exists"
 check "auto-memory skill" \
   "sudo test -f /home/autonomys/.openclaw/workspace/skills/auto-memory/SKILL.md && echo exists" "exists"
 check "auto-respawn skill" \

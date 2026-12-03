@@ -83,8 +83,8 @@ runcmd:
   # Enable linger for systemd user services without active login
   - loginctl enable-linger autonomys
 
-  # System Node.js 22 via NodeSource (satisfies openclaw doctor requirement)
-  - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  # System Node.js 24 via NodeSource (OpenClaw 2026.9.5 and later need 24.16 or newer)
+  - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   - apt-get install -y nodejs
 
   # Apply journald config
