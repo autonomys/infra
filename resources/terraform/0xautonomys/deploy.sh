@@ -126,7 +126,8 @@ gateway_path() {
       IFS=:
       echo "${kept[*]}"
     )${quote}"
-    as_agent cp -p "$GATEWAY_UNIT" "$GATEWAY_UNIT.deploy-bak"
+    # A unit can embed the gateway token, so its backup is private.
+    as_agent install -p -m 600 "$GATEWAY_UNIT" "$GATEWAY_UNIT.deploy-bak"
     as_agent cp -p "$GATEWAY_UNIT" "$GATEWAY_UNIT.deploy-new"
     as_agent cat "$GATEWAY_UNIT" |
       NEW_LINE="$new_line" awk -v n="$lineno" 'NR == n { print ENVIRON["NEW_LINE"]; next } { print }' |
@@ -184,12 +185,24 @@ validate_secrets() {
 }
 
 # Root reads the uploaded copy in the deploy user's own directory, and the agent
-# writes it into its home, keeping the file it replaces. Sets secret_state.
+# writes it into its home, keeping the file it replaces. A file whose content
+# already matches is only set back to mode 600. Sets secret_state.
 install_secret() {
-  local name="$1" staged="$SECRETS_DIR/$2" dest="$3" verb=replace
+  local name="$1" staged="$SECRETS_DIR/$2" dest="$3" verb=replace mode
   if as_agent test -f "$dest" && as_agent cat "$dest" | cmp -s - "$staged"; then
-    secret_state=ok
-    report ok "$name"
+    mode="$(as_agent stat -L -c %a "$dest")"
+    if [ "$mode" = 600 ]; then
+      secret_state=ok
+      report ok "$name"
+    elif $check; then
+      secret_state=mode
+      drift=true
+      report drift "$name: mode is $mode, would set 600"
+    else
+      as_agent chmod 600 "$dest"
+      secret_state=mode
+      report changed "$name: mode was $mode, set 600"
+    fi
     return
   fi
   as_agent test -f "$dest" || verb=create
@@ -201,7 +214,7 @@ install_secret() {
   fi
   as_agent_private mkdir -p "$(dirname "$dest")"
   if [ $verb = replace ]; then
-    as_agent cp -p "$dest" "$dest.deploy-bak"
+    as_agent install -p -m 600 "$dest" "$dest.deploy-bak"
   fi
   as_agent rm -f "$dest.deploy-new"
   as_agent_private tee "$dest.deploy-new" <"$staged" >/dev/null
@@ -240,7 +253,7 @@ agent_env() {
   local dest="$OPENCLAW/.env" changes
   changes="$(env_key_changes "$SECRETS_DIR/agent.env" "$dest")"
   install_secret "agent .env" agent.env "$dest"
-  [ "$secret_state" = ok ] && return
+  case $secret_state in ok | mode) return ;; esac
   local line
   while read -r line; do
     if [ -n "$line" ]; then echo "         $line"; fi

@@ -110,6 +110,10 @@ check ".env exists" \
   "sudo test -f /home/autonomys/.openclaw/.env && echo exists" "exists"
 check ".env permissions (600)" \
   "sudo stat -c '%a' /home/autonomys/.openclaw/.env" "600"
+check "wallet permissions (600)" \
+  "sudo stat -c '%a' /home/autonomys/.openclaw/auto-respawn/wallets/0xautonomys.json" "600"
+check "Google OAuth client permissions (600)" \
+  "sudo find /home/autonomys/.openclaw/credentials -maxdepth 1 -name 'client_secret_*.json' ! -perm 600 | grep -q . && echo loose || echo ok" "ok"
 
 # --- Workspace ---
 echo ""

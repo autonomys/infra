@@ -30,7 +30,7 @@ The `cloud-init.yaml` configures the OS on first boot:
 ### Automated (`deploy.sh`, safe to re-run)
 
 - Removes version-manager entries (nvm and similar) from the gateway service's PATH, which `openclaw doctor` warns about, and reloads systemd. The gateway is never restarted.
-- Installs the agent's `.env`, the auto-respawn wallet and the Google OAuth client from Infisical, replacing a file only when it differs. See [Secrets Reference](#secrets-reference).
+- Installs the agent's `.env`, the auto-respawn wallet and the Google OAuth client from Infisical, replacing a file only when it differs and keeping each at mode 600. See [Secrets Reference](#secrets-reference).
 
 See [Deploying](#deploying).
 
@@ -81,7 +81,7 @@ cp user.auto.tfvars.example user.auto.tfvars
 
 ## Deploying
 
-`deploy.sh` brings the live box in line with this repo and with the box's secrets in Infisical. Each step changes only what differs, and it never restarts the gateway or touches the agent's files as root. Terraform runs it on `apply` whenever the script or a secret changes. It uploads the secrets to a directory only `ubuntu` can read, and the script removes them however it ends. A secret file it replaces is kept beside it as `<file>.deploy-bak`.
+`deploy.sh` brings the live box in line with this repo and with the box's secrets in Infisical. Each step changes only what differs, and it never restarts the gateway or touches the agent's files as root. Terraform runs it on `apply` whenever the script or a secret changes. It uploads the secrets to a directory only `ubuntu` can read, and the script removes them however it ends. A file it replaces is kept beside it as `<file>.deploy-bak`, mode 600.
 
 To see what it would change, from the repo root (`--check` changes nothing and exits 1 when the box differs):
 
