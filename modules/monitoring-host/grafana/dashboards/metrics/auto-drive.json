@@ -1268,7 +1268,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "count(sum by (accountId) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload, source=(?P<source>[a-z_]+)` [$__range]))) or (sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} [$__range])) * 0)",
+          "expr": "count(sum by (accountId) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload,` [$__range]))) or (sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} [$__range])) * 0)",
           "legendFormat": "",
           "queryType": "instant",
           "refId": "A"
@@ -1391,7 +1391,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (source) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload, source=(?P<source>[a-z_]+)` [$__range]))",
+          "expr": "sum by (source) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `type=upload, source=(?P<source>[a-z_]+)` [$__range]))",
           "legendFormat": "{{source}}",
           "queryType": "instant",
           "refId": "A"
@@ -1472,7 +1472,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "count(sum by (accountId) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload, source=(?P<source>[a-z_]+)` [1d]))) or (sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} [1d])) * 0)",
+          "expr": "count(sum by (accountId) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload,` [1d]))) or (sum(count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} [1d])) * 0)",
           "legendFormat": "accounts",
           "queryType": "range",
           "refId": "A"
@@ -1611,7 +1611,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (source) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `accountId=(?P<accountId>[^,]+), type=upload, source=(?P<source>[a-z_]+)` [1d]))",
+          "expr": "sum by (source) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=\"backend-api\"} |= \"Interaction created successfully\" |= \"type=upload\" | regexp `type=upload, source=(?P<source>[a-z_]+)` [1d]))",
           "legendFormat": "{{source}}",
           "queryType": "range",
           "refId": "A"
@@ -3024,7 +3024,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (compose_service, level) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=~\"backend-worker|backend-publish-worker\"} | json | level=~\"FATAL|ERROR|WARN\" [1h]))",
+          "expr": "sum by (compose_service, level) (count_over_time({compose_project=\"auto-drive\", host=~\"auto-drive|ip-10-0-10[1-3]-[0-9]+\", compose_service=~\"backend-worker|backend-publish-worker\"} | json level | level=~\"FATAL|ERROR|WARN\" [1h]))",
           "legendFormat": "{{compose_service}} {{level}}",
           "queryType": "range",
           "refId": "A"
