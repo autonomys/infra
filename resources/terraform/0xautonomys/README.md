@@ -172,6 +172,8 @@ Gateway settings this setup relies on, which live in `~/.openclaw/openclaw.json`
 - `channels.slack.channels` is keyed by the channel's `C...` ID. OpenClaw ignores a name it can't resolve, and resolving names needs the `groups:read` scope, which the Slack app doesn't have.
 - `agents.defaults.bootstrapMaxChars` is 30000, because `AGENTS.md`, which took in the old `TOOLS.md`, is over the 20000 default and would be truncated.
 
+The agent's own Slack sends, such as the daily report, hit the same limit: a send to the channel's name fails with `missing_scope`, so its jobs and workspace notes target `channel:<id>`.
+
 ## Secrets Reference
 
 None of these are in the repo. The box's own secrets are kept in the infra project's `/0xautonomys` folder in Infisical, one file each, and `deploy.sh` installs them. Box paths are under `/home/autonomys` unless marked, and the other copies listed are not managed, so a secret kept in more than one place must be changed in each when it is rotated:
