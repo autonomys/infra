@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 
-# Brings the OpenClaw gateway on the 0xautonomys box in line with this repo and
-# its secrets in Infisical. Terraform re-runs this whenever it or a secret
-# changes, so every step must be safe over a live host: each looks first,
-# changes only what differs, and never restarts the gateway. --check changes
-# nothing, reports what would change, and exits 1 when something differs:
+# Brings the 0xautonomys box in line with this repo: its swapfile, the OpenClaw
+# gateway's service and the gateway's secrets in Infisical. Terraform re-runs
+# this whenever it or a secret changes, so every step must be safe over a live
+# host: each looks first, changes only what differs, and never restarts the
+# gateway. --check changes nothing, reports what would change, and exits 1 when
+# something differs:
 #   ssh 0xautonomys 'sudo bash -s -- --check' < deploy.sh
 # Run that way the script itself arrives on stdin, so no step may read stdin.
 #
@@ -58,6 +59,60 @@ fail() {
 }
 
 report() { printf '%-8s %s\n' "$1" "$2"; }
+
+SWAPFILE=/swapfile
+SWAP_SIZE=2G
+
+# The box has no swap otherwise, and the gateway's memory peaks while its jobs
+# run, so this gives the kernel room before its OOM killer picks the gateway.
+# The file is built under a temporary name, so a /swapfile that exists is whole.
+swap_file() {
+  local name="swap" active=false listed=false
+  local -a would=() did=()
+  if swapon --show=NAME --noheadings | grep -qx "$SWAPFILE"; then active=true; fi
+  if grep -qE "^${SWAPFILE}[[:space:]]" /etc/fstab; then listed=true; fi
+  if [ ! -e "$SWAPFILE" ]; then
+    would+=("create a $SWAP_SIZE $SWAPFILE")
+    did+=("created a $SWAP_SIZE $SWAPFILE")
+  fi
+  if ! $active; then
+    would+=("enable $SWAPFILE")
+    did+=("enabled $SWAPFILE")
+  fi
+  if ! $listed; then
+    would+=("add $SWAPFILE to /etc/fstab")
+    did+=("added $SWAPFILE to /etc/fstab, previous kept as /etc/fstab.deploy-bak")
+  fi
+
+  if [ ${#would[@]} -eq 0 ]; then
+    report ok "$name"
+    return
+  fi
+  if $check; then
+    drift=true
+    report drift "$name: would $(join_comma "${would[@]}")"
+    return
+  fi
+  if [ ! -e "$SWAPFILE" ]; then
+    install -m 600 /dev/null "$SWAPFILE.deploy-new"
+    fallocate -l "$SWAP_SIZE" "$SWAPFILE.deploy-new"
+    mkswap "$SWAPFILE.deploy-new" >/dev/null
+    mv "$SWAPFILE.deploy-new" "$SWAPFILE"
+  fi
+  $active || swapon "$SWAPFILE"
+  if ! $listed; then
+    cp -p /etc/fstab /etc/fstab.deploy-bak
+    if [ -n "$(tail -c 1 /etc/fstab)" ]; then echo >>/etc/fstab; fi
+    echo "$SWAPFILE none swap sw 0 0" >>/etc/fstab
+  fi
+  report changed "$name: $(join_comma "${did[@]}")"
+}
+
+join_comma() {
+  local out
+  out="$(printf '%s, ' "$@")"
+  echo "${out%, }"
+}
 
 # The entries behind OpenClaw doctor's "Gateway service PATH includes version
 # managers or package managers", matched as its check matches them (the same in
@@ -273,6 +328,7 @@ if [ -n "$SECRETS_DIR" ]; then
   validate_secrets
 fi
 
+swap_file
 gateway_path
 gateway_unit_loaded
 

@@ -34,6 +34,8 @@ echo "[Instance]"
 check "Hostname" "hostname" "0xautonomys"
 check "Timezone" "timedatectl show -p Timezone --value" "UTC"
 check "Ubuntu 24.04" "lsb_release -rs" "24.04"
+check "Swapfile on" "swapon --show=NAME --noheadings" "/swapfile"
+check "Swapfile in fstab" "grep -E '^/swapfile[[:space:]]' /etc/fstab" "/swapfile"
 
 # --- SSH hardening ---
 echo ""

@@ -29,6 +29,7 @@ The `cloud-init.yaml` configures the OS on first boot:
 
 ### Automated (`deploy.sh`, safe to re-run)
 
+- Adds a 2 GiB swapfile at `/swapfile` and lists it in `/etc/fstab`. The instance has no swap of its own, and the gateway's memory peaks while its scheduled jobs run.
 - Removes version-manager entries (nvm and similar) from the gateway service's PATH, which `openclaw doctor` warns about, and reloads systemd. The gateway is never restarted.
 - Installs the agent's `.env`, the auto-respawn wallet and the Google OAuth client from Infisical, replacing a file only when it differs and keeping each at mode 600. See [Secrets Reference](#secrets-reference).
 
@@ -216,7 +217,7 @@ Run `validate.sh` to verify the live instance matches the spec:
 ./validate.sh 0xautonomys  # explicit host
 ```
 
-This checks OS-level configuration (SSH hardening, UFW, fail2ban, users, Node.js, OpenClaw service, workspace files). Use alongside `terraform plan`, which checks AWS-level resources, and `deploy.sh --check`, which checks what the script manages.
+This checks OS-level configuration (swap, SSH hardening, UFW, fail2ban, users, Node.js, OpenClaw service, workspace files). Use alongside `terraform plan`, which checks AWS-level resources, and `deploy.sh --check`, which checks what the script manages.
 
 ## Security Notes
 
