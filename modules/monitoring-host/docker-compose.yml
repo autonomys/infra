@@ -254,11 +254,15 @@ services:
       - -auth.config=/run/secrets/vmauth_auth
       # Picks up changed credentials without a restart
       - -configCheckInterval=30s
-      # Also how long vmauth waits for a request body (default 10s). When that
-      # runs out it answers 408 or, losing a race with its own read deadline,
-      # 400, and vmagent drops a block on 400 instead of retrying it. Longer
-      # than vmagent's 1m -remoteWrite.sendTimeout, so a slow upload ends with
-      # vmagent giving up and retrying the block.
+      # Counted from when a request arrives, across both the wait for one of the
+      # 1000 global request slots and reading the first 32 KiB of the body; the
+      # rest of the body has no deadline. When it runs out vmauth answers 408,
+      # or 400 if its own read deadline fires first. vmagent retries a 408. On a
+      # 400 it re-sends the block once as Prometheus remote write, keeps that
+      # format until it restarts, and from then on discards any block answered
+      # with 400. 90s outlasts vmagent's 1m send timeout, so a slow upload ends
+      # with vmagent giving up and retrying it, while the request can hold a
+      # slot for that long.
       - -maxQueueDuration=90s
     ports:
       - "127.0.0.1:8427:8427"
