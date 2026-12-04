@@ -67,6 +67,11 @@ resource "null_resource" "start_timekeeper_nodes" {
     destination = "/home/${var.ssh_user}/subspace/config.toml"
   }
 
+  provisioner "file" {
+    content     = var.ghcr_token
+    destination = "/home/${var.ssh_user}/subspace/.ghcr_token"
+  }
+
   # copy favoured-cpu detector
   provisioner "file" {
     source      = "${var.path_to_scripts}/detect-favoured-cpu.sh"
@@ -78,8 +83,17 @@ resource "null_resource" "start_timekeeper_nodes" {
     inline = [
       <<-EOT
       set -e
-      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml' EXIT
+      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml /home/${var.ssh_user}/subspace/.ghcr_token; sudo docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
       trap 'exit 1' HUP INT TERM
+
+      # one-time private pull: the image is retagged under the public name the compose file uses
+      if [ -s /home/${var.ssh_user}/subspace/.ghcr_token ]; then
+        sudo docker login ghcr.io -u vedhavyas --password-stdin < /home/${var.ssh_user}/subspace/.ghcr_token
+        sudo docker pull ${local.sec_node_image}
+        sudo docker tag ${local.sec_node_image} ghcr.io/autonomys/node:${var.timekeeper-node-config.timekeeper-nodes[count.index].docker-tag}
+        sudo docker logout ghcr.io
+      fi
+      sudo rm -f /home/${var.ssh_user}/subspace/.ghcr_token
 
       # Apply CPU boost tuning inline. Each write is guarded so the block
       # no-ops cleanly on AMD/non-intel_pstate hosts (governor=performance
@@ -108,8 +122,7 @@ resource "null_resource" "start_timekeeper_nodes" {
       # set hostname
       sudo hostnamectl set-hostname ${var.network_name}-timekeeper-node-${var.timekeeper-node-config.timekeeper-nodes[count.index].index}
 
-      # pull the node image and node-utils before the stop below, so a failed pull leaves the running timekeeper untouched
-      sudo docker pull ghcr.io/autonomys/node:${var.timekeeper-node-config.timekeeper-nodes[count.index].docker-tag}
+      # pull node-utils before the stop below, so a failed pull leaves the running timekeeper untouched
       sudo docker pull ghcr.io/autonomys/infra/node-utils:latest
 
       RENDER_COMPOSE="sudo docker run --rm --pull never -v /home/${var.ssh_user}/subspace:/data ghcr.io/autonomys/infra/node-utils:latest timekeeper \

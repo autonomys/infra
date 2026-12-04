@@ -62,13 +62,27 @@ resource "null_resource" "start_domain_operator_nodes" {
     destination = "/home/${var.ssh_user}/subspace/config.toml"
   }
 
+  provisioner "file" {
+    content     = var.ghcr_token
+    destination = "/home/${var.ssh_user}/subspace/.ghcr_token"
+  }
+
   # start docker containers
   provisioner "remote-exec" {
     inline = [
       <<-EOT
       set -e
-      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml' EXIT
+      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml /home/${var.ssh_user}/subspace/.ghcr_token; sudo docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
       trap 'exit 1' HUP INT TERM
+
+      # one-time private pull: the image is retagged under the public name the compose file uses
+      if [ -s /home/${var.ssh_user}/subspace/.ghcr_token ]; then
+        sudo docker login ghcr.io -u vedhavyas --password-stdin < /home/${var.ssh_user}/subspace/.ghcr_token
+        sudo docker pull ${local.sec_node_image}
+        sudo docker tag ${local.sec_node_image} ghcr.io/autonomys/node:${var.domain-operator-node-config.operator-nodes[count.index].docker-tag}
+        sudo docker logout ghcr.io
+      fi
+      sudo rm -f /home/${var.ssh_user}/subspace/.ghcr_token
 
       # set hostname
       sudo hostnamectl set-hostname ${var.network_name}-domain-${var.domain-operator-node-config.operator-nodes[count.index].domain-id}-operator-node-${var.domain-operator-node-config.operator-nodes[count.index].index}
@@ -90,9 +104,6 @@ resource "null_resource" "start_domain_operator_nodes" {
       # an empty suri would insert the public dev key
       KEY=$(cat /home/${var.ssh_user}/subspace/node.key)
       if [ -z "$KEY" ]; then echo "node.key is empty" >&2; exit 1; fi
-
-      # pull before anything stops, so a failed pull leaves the running node untouched
-      sudo docker compose -f /home/${var.ssh_user}/subspace/docker-compose.yml pull node
 
       # start subspace node
       sudo docker compose -f /home/${var.ssh_user}/subspace/docker-compose.yml up -d --remove-orphans

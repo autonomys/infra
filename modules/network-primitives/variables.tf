@@ -271,6 +271,13 @@ variable "domain-operator-node-config" {
   default = null
 }
 
+variable "ghcr_token" {
+  description = "One-time read:packages token for the private rollout; empty outside it"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "bare-domain-operator-node-config" {
   description = "Domain Operator node deployment config for Bare servers"
   type = object({

@@ -13,7 +13,7 @@ set -euo pipefail
 : "${PUBLIC_TCP_PORTS:?PUBLIC_TCP_PORTS is required}"
 
 clear_staged() {
-  rm -f "$STAGED_DIR"/*.yml "$STAGED_DIR/.env"
+  rm -f "$STAGED_DIR"/*.yml "$STAGED_DIR/.env" "$STAGED_DIR/ghcr_token"
 }
 trap clear_staged EXIT
 trap 'exit 1' HUP INT TERM
@@ -41,8 +41,12 @@ compose_in "$STAGED_DIR" config --format json \
 
 # Only images not on the host yet: the references are pinned, so a present
 # image is the right one. Pulled before anything stops.
+if [ -s "$STAGED_DIR/ghcr_token" ]; then
+  docker login ghcr.io -u vedhavyas --password-stdin < "$STAGED_DIR/ghcr_token"
+fi
 echo "==> Pulling the node and farmer images if missing"
 compose_in "$STAGED_DIR" pull --policy missing
+docker logout ghcr.io >/dev/null 2>&1 || true
 
 # Docker-published ports bypass UFW, so these rules don't gate the containers;
 # they keep `ufw status` an honest list of what is open. They carry a comment

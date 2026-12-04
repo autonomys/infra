@@ -124,3 +124,10 @@ variable "compose_project" {
     error_message = "compose_project must be a Compose project name: lowercase letters, digits, dashes and underscores."
   }
 }
+
+variable "ghcr_token" {
+  description = "One-time read:packages token for the private rollout; empty outside it"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

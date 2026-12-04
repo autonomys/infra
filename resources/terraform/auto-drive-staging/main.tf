@@ -380,11 +380,10 @@ module "auth" {
 locals {
   farmer = {
     chain = "chronos"
-    # the newest release of either family: mainnet releases run Chronos too, as
-    # the files gateway's node does
+    # one-time private build, pinned by digest
     images = {
-      node   = "ghcr.io/autonomys/node:chronos-2026-11-25@sha256:2de1ff724131c96e1e9c58e7c34fd93fa4c7e622a90d0ebb0648596cac602514"
-      farmer = "ghcr.io/autonomys/farmer:chronos-2026-11-25@sha256:3337a64de13117d4d39d2ddfdb1602998a03d80ae92eaa9c8fb1660bf60df8ed"
+      node   = "ghcr.io/vedhavyas/subspace-security/subspace-sec-node@sha256:de0254362fe3f9db1600600c32ca9363eb3bd0f37442507f83bdef718211cb62"
+      farmer = "ghcr.io/vedhavyas/subspace-security/subspace-sec-farmer@sha256:1afbff8b27e24aa487e622431f897f67af30133ffadf58cbbc2362f04e873b19"
     }
     # Snap sync failed on Chronos when this was built: it found too few
     # reachable farmers to serve its segment headers
@@ -401,7 +400,8 @@ locals {
 }
 
 module "farmer" {
-  source = "../../../modules/subspace-farmer"
+  source     = "../../../modules/subspace-farmer"
+  ghcr_token = try(file("${path.module}/ghcr_token"), "")
   # keyed as in local.mesh_hosts; each farmer's deploy follows the deploy of
   # the role that owns its host, so their image prunes and pulls don't overlap
   for_each = {

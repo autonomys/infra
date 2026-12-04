@@ -1,5 +1,6 @@
 module "mainnet_consensus" {
   source                 = "../../../modules/network-primitives"
+  ghcr_token             = try(file("${path.module}/ghcr_token"), "")
   path_to_scripts        = "../../../scripts"
   network_name           = "mainnet"
   vpc_id                 = "mainnet-consensus-vpc"
@@ -21,7 +22,7 @@ module "mainnet_consensus" {
     genesis-hash = "66455a580aabff303720aa83adbe6c44502922251c03ba73686d5245da9e21bd"
     bootstrap-nodes = [
       {
-        docker-tag    = "mainnet-2026-11-25"
+        docker-tag    = "mainnet-dcfcc605"
         reserved-only = false
         index         = 0
         sync-mode     = "full"
@@ -39,7 +40,7 @@ module "mainnet_consensus" {
     disk-volume-type     = "gp3"
     rpc-nodes = [
       {
-        docker-tag    = "mainnet-2026-11-25"
+        docker-tag    = "mainnet-dcfcc605"
         reserved-only = false
         index         = 0
         sync-mode     = "full"
@@ -50,7 +51,7 @@ module "mainnet_consensus" {
   timekeeper-node-config = {
     timekeeper-nodes = [
       {
-        docker-tag    = "mainnet-2026-11-25"
+        docker-tag    = "mainnet-dcfcc605"
         reserved-only = false
         index         = 0
         sync-mode     = "full"
