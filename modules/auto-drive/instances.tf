@@ -22,9 +22,8 @@ data "aws_ami" "ubuntu_amd64" {
 locals {
   # Containers on Docker's bridge network are one hop from the metadata service,
   # so they need a hop limit of 2 to get IMDSv2 tokens
-  # TODO: set http_tokens to "required" once IMDSv1 calls stop (#523)
   metadata_options = {
-    http_tokens                 = "optional"
+    http_tokens                 = "required"
     http_put_response_hop_limit = 2
   }
 }
