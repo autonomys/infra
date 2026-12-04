@@ -14,6 +14,8 @@ set -euo pipefail
 
 clear_staged() {
   rm -f "$STAGED_DIR"/*.yml "$STAGED_DIR/.env" "$STAGED_DIR/ghcr_token"
+  # a failed pull must not leave the registry credential in root's docker config
+  docker logout ghcr.io >/dev/null 2>&1 || true
 }
 trap clear_staged EXIT
 trap 'exit 1' HUP INT TERM
