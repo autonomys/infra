@@ -34,9 +34,9 @@ AUTH_PREDICATE='eventType == "logEvent" AND (senderImagePath ENDSWITH "/sshd-ses
 
 # Apple silicon builds, pinned to the SHA-256 each project publishes. The
 # versions match local.images in resources/terraform/host-agents.
-NODE_EXPORTER_VERSION=1.12.1
-NODE_EXPORTER_URL=https://github.com/prometheus/node_exporter/releases/download/v1.12.1/node_exporter-1.12.1.darwin-arm64.tar.gz
-NODE_EXPORTER_SHA256=35b246a34af55a8f0c3f11067f17aecf9836cfd4689bde364776b3a4ad3a84d6
+NODE_EXPORTER_VERSION=1.13.1
+NODE_EXPORTER_URL=https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.darwin-arm64.tar.gz
+NODE_EXPORTER_SHA256=41e8a4bd89901f4da6d31780a126ee7e128c93de09346dcbd7baa4ae168b1f32
 VMAGENT_VERSION=v1.155.0
 VMUTILS_URL=https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v1.155.0/vmutils-darwin-arm64-v1.155.0.tar.gz
 VMUTILS_SHA256=30c316c0bfb840962a8b878a451acf6dcdae50294543b3a829d54ca0bb6674e1

@@ -9,7 +9,7 @@ Install it after [macos-host-hardening.sh](macos-host-hardening.md) `apply`. It'
 | Component | Runs as | Listens on | Role |
 |---|---|---|---|
 | vmagent v1.155.0 | `_hostagent` | `127.0.0.1:8430` | Scrapes the components below and writes to `vmetrics.subspace.network` with the fleet's credential. Buffers up to 1 GB while it can't. |
-| node_exporter 1.12.1 | `_hostagent` | `127.0.0.1:9100` | CPU, memory, load, filesystems and network, plus the disk-count textfile |
+| node_exporter 1.13.1 | `_hostagent` | `127.0.0.1:9100` | CPU, memory, load, filesystems and network, plus the disk-count textfile |
 | smartctl_exporter 0.15.0, with smartmontools 7.5 | root | `127.0.0.1:9633` | SMART data for `disk0`, the internal SSD |
 | Grafana Alloy v1.22.0 | `_hostagent` | `127.0.0.1:12345` | Sends SSH, `sudo`, `su` and login events, and the agent's own logs, to Loki |
 | auth-log | root | nothing | `log stream` of those events into `/var/log/autonomys/auth.ndjson` |
