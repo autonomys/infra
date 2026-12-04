@@ -83,9 +83,11 @@ runcmd:
   # Enable linger for systemd user services without active login
   - loginctl enable-linger autonomys
 
-  # System Node.js 24 via NodeSource (OpenClaw 2026.9.5 and later need 24.16 or newer)
+  # System Node.js 24 via NodeSource (OpenClaw 2026.9.5 and later need 24.16 or newer),
+  # held so that apt upgrade doesn't change the gateway's Node
   - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   - apt-get install -y nodejs
+  - apt-mark hold nodejs
 
   # Apply journald config
   - systemctl restart systemd-journald

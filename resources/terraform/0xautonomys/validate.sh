@@ -78,6 +78,7 @@ check "autonomys SSH authorized_keys" \
 echo ""
 echo "[Node.js]"
 check "System Node.js installed" "/usr/bin/node --version" "v24"
+check "Node.js held" "apt-mark showhold" "nodejs"
 check "OpenClaw installed on the system Node" \
   "ls -la /usr/bin/openclaw 2>/dev/null || echo missing" "lib/node_modules/openclaw"
 check "OpenClaw version" \

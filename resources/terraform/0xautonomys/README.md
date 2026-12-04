@@ -24,7 +24,7 @@ The `cloud-init.yaml` configures the OS on first boot:
 - Disable unused services (ModemManager, multipathd, fwupd, packagekit)
 - journald log rotation (500MB max, 30 day retention)
 - `autonomys` service user with sudoers entry and SSH key
-- System Node.js 24 via NodeSource
+- System Node.js 24 via NodeSource, held so that `apt upgrade` doesn't change the gateway's Node
 - Linger enabled for `autonomys` user (systemd user services)
 
 ### Automated (`deploy.sh`, safe to re-run)
@@ -165,6 +165,8 @@ systemctl --user restart openclaw-gateway
 2. As `ubuntu`: `sudo npm install -g openclaw@<version> --allow-scripts=openclaw`.
 3. As `autonomys`: `openclaw doctor --fix`. It migrates the state and then restarts the gateway itself, so stop the gateway again before installing another version. Answer No if it offers to add `~/.nvm/current/bin` to the service PATH; it only asks because `NVM_DIR` is set in the shell.
 4. Check with `env -u NVM_DIR openclaw gateway status --deep`, a Telegram message, a Slack mention and `deploy.sh --check`.
+
+If a release needs a newer Node, install it between steps 1 and 2, with the gateway stopped. `nodejs` is held, so release the hold with `sudo apt-mark unhold nodejs` first and set it again with `sudo apt-mark hold nodejs` after.
 
 OpenClaw refuses to manage the service while `~/.config/systemd/user` or a directory above it is group or world writable, as the `autonomys` user's default umask leaves them. Run `chmod go-w` on each of those directories, not recursively.
 
