@@ -15,7 +15,7 @@ box over SSH through `modules/monitoring-host`.
 | Grafana | `grafana/grafana:13.2.6` | `127.0.0.1:3000` | Dashboards over logs and metrics; alert silences |
 | VictoriaMetrics | `victoriametrics/victoria-metrics:v1.155.0` | `127.0.0.1:8428` | Metrics, kept 90 days |
 | vmagent | `victoriametrics/vmagent:v1.155.0` | `127.0.0.1:8429` (host network) | Scrapes the box's own metrics into VictoriaMetrics |
-| node_exporter | `prom/node-exporter:v1.12.1` | `127.0.0.1:9100` (host network) | Host, RAID and filesystem metrics |
+| node_exporter | `prom/node-exporter:v1.13.1` | `127.0.0.1:9100` (host network) | Host, RAID and filesystem metrics |
 | smartctl_exporter | `prometheuscommunity/smartctl-exporter:v0.15.0` | `127.0.0.1:9633` (host network) | SMART data for every disk |
 | vmalert | `victoriametrics/vmalert:v1.155.0` | `127.0.0.1:8880` | Evaluates the alert rules |
 | Alertmanager | `prom/alertmanager:v0.34.2` | `127.0.0.1:9093` | Sends alerts to Slack #alerts and the Watchdog heartbeat to Uptime Kuma |

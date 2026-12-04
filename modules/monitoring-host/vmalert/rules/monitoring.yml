@@ -20,6 +20,30 @@ groups:
         annotations:
           summary: "{{ $labels.job }} isn't answering metric scrapes"
 
+      # vmagent retries most failed writes but discards a block answered with
+      # 409, or with 400 or 415 once it is sending Prometheus remote write.
+      # Blocks it discards because its disk queue is full are counted in
+      # vm_persistentqueue_blocks_dropped_total instead, which this rule doesn't
+      # read.
+      - alert: MetricsDropped
+        expr: sum by (host) (increase(vmagent_remotewrite_packets_dropped_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "vmagent discarded {{ $value | humanize }} blocks of metrics in 15 minutes because the write endpoint rejected them"
+          runbook: "vmagent's log on the server gives the status code and response body of each rejected block (`was rejected`). A 400 `cannot read request body` comes from vmauth on the monitoring host when the start of an upload is too slow to arrive."
+
+      # The same rejections seen from the monitoring host, so they show up even
+      # when the sender's own metrics are among those lost. A sender that gives
+      # up on a slow upload is counted as 499, not 400.
+      - alert: MetricsUploadsRejected
+        expr: sum by (host) (increase(traefik_service_requests_total{service="vmauth@file", code="400"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The metrics write endpoint rejected {{ $value | humanize }} uploads with 400 in 15 minutes"
+          runbook: "vmauth's log on this host explains a 400 of its own: `cannot read request body` means the start of an upload was too slow to arrive. A 400 that vmauth didn't log came from VictoriaMetrics refusing the data, and its log says why. MetricsDropped on the sending server says whether its vmagent discarded the blocks."
+
       - alert: CertificateExpiringSoon
         expr: (max by (host, cn) (traefik_tls_certs_not_after) - time()) / 86400 < 14
         for: 1h

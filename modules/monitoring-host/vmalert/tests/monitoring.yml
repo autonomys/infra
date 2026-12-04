@@ -30,6 +30,64 @@ tests:
             exp_annotations:
               summary: "loki isn't answering metric scrapes"
 
+  - name: vmagent discards rejected blocks
+    interval: 1m
+    input_series:
+      - series: 'vmagent_remotewrite_packets_dropped_total{host="h1", url="1:secret-url"}'
+        values: "0x10 1+1x4 5x30"
+      - series: 'vmagent_remotewrite_packets_dropped_total{host="h2", url="1:secret-url"}'
+        values: "0x45"
+    alert_rule_test:
+      - eval_time: 10m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts: []
+      - eval_time: 20m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts:
+          - exp_labels: {host: h1, severity: warning}
+            exp_annotations:
+              summary: "vmagent discarded 5 blocks of metrics in 15 minutes because the write endpoint rejected them"
+              runbook: "vmagent's log on the server gives the status code and response body of each rejected block (`was rejected`). A 400 `cannot read request body` comes from vmauth on the monitoring host when the start of an upload is too slow to arrive."
+      - eval_time: 40m
+        groupname: monitoring
+        alertname: MetricsDropped
+        exp_alerts: []
+
+  # Only 400s on the route to vmauth count: a timeout (408), a sender giving up
+  # (499), a success, or a 400 from another service does not
+  - name: the write endpoint rejects uploads
+    interval: 1m
+    input_series:
+      - series: 'traefik_service_requests_total{host="h1", service="vmauth@file", code="400", method="POST", protocol="http"}'
+        values: "0x10 1+1x2 3x30"
+      - series: 'traefik_service_requests_total{host="h1", service="vmauth@file", code="408", method="POST", protocol="http"}'
+        values: "0+1x45"
+      - series: 'traefik_service_requests_total{host="h1", service="vmauth@file", code="499", method="POST", protocol="http"}'
+        values: "0+1x45"
+      - series: 'traefik_service_requests_total{host="h1", service="vmauth@file", code="204", method="POST", protocol="http"}'
+        values: "0+100x45"
+      - series: 'traefik_service_requests_total{host="h1", service="grafana@file", code="400", method="GET", protocol="http"}'
+        values: "0+1x45"
+    alert_rule_test:
+      - eval_time: 10m
+        groupname: monitoring
+        alertname: MetricsUploadsRejected
+        exp_alerts: []
+      - eval_time: 20m
+        groupname: monitoring
+        alertname: MetricsUploadsRejected
+        exp_alerts:
+          - exp_labels: {host: h1, severity: warning}
+            exp_annotations:
+              summary: "The metrics write endpoint rejected 3 uploads with 400 in 15 minutes"
+              runbook: "vmauth's log on this host explains a 400 of its own: `cannot read request body` means the start of an upload was too slow to arrive. A 400 that vmauth didn't log came from VictoriaMetrics refusing the data, and its log says why. MetricsDropped on the sending server says whether its vmagent discarded the blocks."
+      - eval_time: 40m
+        groupname: monitoring
+        alertname: MetricsUploadsRejected
+        exp_alerts: []
+
   - name: Loki stops receiving lines
     interval: 1m
     input_series:

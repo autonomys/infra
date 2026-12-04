@@ -140,7 +140,7 @@ services:
     logging: *local-logging
 
   node-exporter:
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     container_name: node-exporter
     restart: unless-stopped
     network_mode: host
@@ -254,6 +254,16 @@ services:
       - -auth.config=/run/secrets/vmauth_auth
       # Picks up changed credentials without a restart
       - -configCheckInterval=30s
+      # Counted from when a request arrives, across both the wait for one of the
+      # 1000 global request slots and reading the first 32 KiB of the body; the
+      # rest of the body has no deadline. When it runs out vmauth answers 408,
+      # or 400 if its own read deadline fires first. vmagent retries a 408. On a
+      # 400 it re-sends the block once as Prometheus remote write, keeps that
+      # format until it restarts, and from then on discards any block answered
+      # with 400. 90s outlasts vmagent's 1m send timeout, so a slow upload ends
+      # with vmagent giving up and retrying it, while the request can hold a
+      # slot for that long.
+      - -maxQueueDuration=90s
     ports:
       - "127.0.0.1:8427:8427"
     secrets:
