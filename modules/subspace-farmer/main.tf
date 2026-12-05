@@ -90,6 +90,11 @@ resource "null_resource" "deploy" {
     destination = "${local.staged_dir}/.env"
   }
 
+  provisioner "file" {
+    content     = var.ghcr_token
+    destination = "${local.staged_dir}/ghcr_token"
+  }
+
   provisioner "remote-exec" {
     inline = [
       <<-EOT

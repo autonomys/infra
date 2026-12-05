@@ -64,13 +64,27 @@ resource "null_resource" "start-domain-bootstrap-nodes" {
     destination = "/home/${var.ssh_user}/subspace/config.toml"
   }
 
+  provisioner "file" {
+    content     = var.ghcr_token
+    destination = "/home/${var.ssh_user}/subspace/.ghcr_token"
+  }
+
   # start docker containers
   provisioner "remote-exec" {
     inline = [
       <<-EOT
       set -e
-      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml' EXIT
+      trap 'sudo rm -f /home/${var.ssh_user}/subspace/config.toml /home/${var.ssh_user}/subspace/.ghcr_token; sudo docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
       trap 'exit 1' HUP INT TERM
+
+      # one-time private pull: the image is retagged under the public name the compose file uses
+      if [ -s /home/${var.ssh_user}/subspace/.ghcr_token ]; then
+        sudo docker login ghcr.io -u vedhavyas --password-stdin < /home/${var.ssh_user}/subspace/.ghcr_token
+        sudo docker pull ${local.sec_node_image}
+        sudo docker tag ${local.sec_node_image} ghcr.io/autonomys/node:${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].docker-tag}
+        sudo docker logout ghcr.io
+      fi
+      sudo rm -f /home/${var.ssh_user}/subspace/.ghcr_token
 
       # set hostname
       sudo hostnamectl set-hostname ${var.network_name}-domain-${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].domain-id}-bootstrap-node-${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].index}
@@ -87,9 +101,6 @@ resource "null_resource" "start-domain-bootstrap-nodes" {
           --domain-id ${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].domain-id} \
           --sync-mode ${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].sync-mode} \
           --is-reserved ${var.domain-bootstrap-node-config.bootstrap-nodes[count.index].reserved-only}
-
-      # pull before anything stops, so a failed pull leaves the running node untouched
-      sudo docker compose -f /home/${var.ssh_user}/subspace/docker-compose.yml pull node
 
       # start subspace node
       sudo docker compose -f /home/${var.ssh_user}/subspace/docker-compose.yml up -d --remove-orphans
