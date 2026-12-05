@@ -382,8 +382,8 @@ locals {
     chain = "chronos"
     # one-time private build, pinned by digest
     images = {
-      node   = "ghcr.io/vedhavyas/subspace-security/subspace-sec-node@sha256:de0254362fe3f9db1600600c32ca9363eb3bd0f37442507f83bdef718211cb62"
-      farmer = "ghcr.io/vedhavyas/subspace-security/subspace-sec-farmer@sha256:1afbff8b27e24aa487e622431f897f67af30133ffadf58cbbc2362f04e873b19"
+      node   = "ghcr.io/vedhavyas/subspace-sec-node@sha256:de0254362fe3f9db1600600c32ca9363eb3bd0f37442507f83bdef718211cb62"
+      farmer = "ghcr.io/vedhavyas/subspace-sec-farmer@sha256:1afbff8b27e24aa487e622431f897f67af30133ffadf58cbbc2362f04e873b19"
     }
     # Snap sync failed on Chronos when this was built: it found too few
     # reachable farmers to serve its segment headers
