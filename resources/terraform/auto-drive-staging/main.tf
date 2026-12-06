@@ -383,8 +383,8 @@ locals {
     # the newest release of either family: mainnet releases run Chronos too, as
     # the files gateway's node does
     images = {
-      node   = "ghcr.io/autonomys/node:chronos-2026-11-25@sha256:2de1ff724131c96e1e9c58e7c34fd93fa4c7e622a90d0ebb0648596cac602514"
-      farmer = "ghcr.io/autonomys/farmer:chronos-2026-11-25@sha256:3337a64de13117d4d39d2ddfdb1602998a03d80ae92eaa9c8fb1660bf60df8ed"
+      node   = "ghcr.io/autonomys/node:chronos-2026-12-06@sha256:4df95d0f2639ca2f6f3e12dae9ecec14a42c463d34bfb1e43284d1d799342db6"
+      farmer = "ghcr.io/autonomys/farmer:chronos-2026-12-06@sha256:36dde283fb8d4bd065e3dbce448b25a84ba1853172123562ffb7b3951a5bf7c5"
     }
     # Snap sync failed on Chronos when this was built: it found too few
     # reachable farmers to serve its segment headers
