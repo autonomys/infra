@@ -1,7 +1,7 @@
 locals {
   images = {
     vmagent           = "victoriametrics/vmagent:v1.155.0"
-    node_exporter     = "prom/node-exporter:v1.12.1"
+    node_exporter     = "prom/node-exporter:v1.13.1"
     smartctl_exporter = "prometheuscommunity/smartctl-exporter:v0.15.0"
     python            = "python:3.13.18-alpine3.24"
   }
