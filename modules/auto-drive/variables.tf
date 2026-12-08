@@ -38,6 +38,12 @@ variable "instances" {
 
     # backend name => secondary private IP on its primary ENI, fronted by its own EIP
     backend_secondary_eips = optional(map(string), {})
+
+    # backend name => names of the Secrets Manager secrets its containers read at startup
+    backend_secrets = optional(map(list(string)), {})
+
+    # backend name => extra managed policies for its instance role
+    backend_iam_role_policies = optional(map(map(string)), {})
   })
 }
 
