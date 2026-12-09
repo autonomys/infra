@@ -23,6 +23,14 @@ limit_conn_zone $binary_remote_addr zone=addr:10m;
 limit_conn_zone $binary_remote_addr zone=s3addr:10m;
 limit_req_status 429;
 
+# The request URI as the client sent it, minus the /api prefix. A rewrite would
+# forward nginx's decoded URI instead, where a "%2F" inside a path parameter has
+# become a separator. "/+" keeps clients whose base URL ends in a slash working.
+map $request_uri $api_upstream_uri {
+    "~^/api/+(?<api_rest>.*)$" /$api_rest;
+    default $request_uri;
+}
+
 # First on 443, so it also answers HTTPS for any name without a 443 server of
 # its own, as production's does for its gateway alias
 server {
@@ -51,7 +59,7 @@ server {
         limit_req_log_level warn;
 
         proxy_buffering off;
-        proxy_pass http://${upstream}:${api_port};
+        proxy_pass http://${upstream}:${api_port}$api_upstream_uri;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -73,7 +81,6 @@ server {
             add_header 'Content-Length' 0 always;
             return 204;
         }
-        rewrite /api/(.*) /$1  break;
     }
 
     location /s3 {

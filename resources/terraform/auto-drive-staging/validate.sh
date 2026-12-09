@@ -716,6 +716,8 @@ backend_checks() {
   check "Renewal timer active" "systemctl is-active certbot.timer" "active"
   check "API through nginx" \
     "curl -sk -o /dev/null -w '%{http_code}' --resolve $APP_HOST:443:127.0.0.1 https://$APP_HOST/api/health" "204"
+  check "Encoded path kept through nginx" \
+    "curl -sk --path-as-is -o /dev/null -w '%{http_code}' --resolve $APP_HOST:443:127.0.0.1 https://$APP_HOST/api/health%2F" "404"
   check "Hasura through nginx" \
     "curl -sk -o /dev/null -w '%{http_code}' --resolve $APP_HOST:443:127.0.0.1 https://$APP_HOST/hasura/healthz" "200"
   check "HTTP redirects to HTTPS" \

@@ -966,8 +966,8 @@ On a backend host it checks that the migrations ran with the deployed image
 restart policy, log driver and loopback listener, the file cache volume, that
 Hasura's metadata is consistent, that Postgres and RabbitMQ are reachable over
 the mesh from the host and from a container, nginx, the certificate's names,
-issuer, expiry and renewal, and that the site answers through nginx and
-redirects HTTP to HTTPS. On the private backend it also checks
+issuer, expiry and renewal, and that the site answers through nginx, keeps
+/api paths encoded and redirects HTTP to HTTPS. On the private backend it also checks
 that 80 and 443 are open to exactly the ingress ranges, that those are the
 ranges Cloudflare publishes today, that one publish worker runs, that the
 workers hold the signing seeds and the API does not (by name
