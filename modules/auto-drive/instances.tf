@@ -19,13 +19,34 @@ data "aws_ami" "ubuntu_amd64" {
   owners = ["099720109477"]
 }
 
+data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}
+
+data "aws_region" "current" {}
+
 locals {
-  # Containers on Docker's bridge network are one hop from the metadata service,
-  # so they need a hop limit of 2 to get IMDSv2 tokens
-  metadata_options = {
-    http_tokens                 = "required"
-    http_put_response_hop_limit = 2
+  host_iam_role_policies = {
+    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+    DenyParameterReads           = aws_iam_policy.deny_parameter_reads.arn
   }
+}
+
+# AmazonSSMManagedInstanceCore can read every Parameter Store parameter in the
+# account, including other systems' secrets, and the hosts never need to
+data "aws_iam_policy_document" "deny_parameter_reads" {
+  statement {
+    effect    = "Deny"
+    actions   = ["ssm:GetParameter*"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "deny_parameter_reads" {
+  name        = "${local.name}-deny-parameter-reads"
+  description = "Stops Auto Drive instance roles reading Parameter Store"
+  policy      = data.aws_iam_policy_document.deny_parameter_reads.json
+  tags        = local.tags
 }
 
 ################################################################################
@@ -60,11 +81,18 @@ module "ec2_backend" {
   create_security_group       = false
   ignore_ami_changes          = true
   iam_role_description        = "IAM role for EC2 instance"
-  iam_role_policies = {
-    AdministratorAccess = "arn:aws:iam::aws:policy/AdministratorAccess"
-  }
+  iam_role_policies = merge(
+    local.host_iam_role_policies,
+    lookup(var.instances.backend_iam_role_policies, local.backend_names[count.index], {})
+  )
 
-  metadata_options = local.metadata_options
+  # Containers on Docker's bridge network are one hop further from the metadata
+  # service than the host, so only backends whose containers read secrets with
+  # the instance role get a hop limit of 2
+  metadata_options = {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = contains(keys(var.instances.backend_secrets), local.backend_names[count.index]) ? 2 : 1
+  }
 
   enable_volume_tags = false
   root_block_device = {
@@ -88,6 +116,27 @@ resource "aws_eip" "backend_secondary" {
   associate_with_private_ip = each.value
 
   tags = merge(local.tags, { Name = "${each.key}-secondary", Role = "auto-drive" })
+}
+
+data "aws_iam_policy_document" "backend_secrets" {
+  for_each = var.instances.backend_secrets
+
+  statement {
+    actions = ["secretsmanager:GetSecretValue"]
+    # Secrets Manager ends each secret's ARN with a random 6-character suffix
+    resources = [
+      for secret in each.value :
+      "arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${secret}-??????"
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "backend_secrets" {
+  for_each = var.instances.backend_secrets
+
+  name   = "read-secrets"
+  role   = module.ec2_backend[index(local.backend_names, each.key)].iam_role_name
+  policy = data.aws_iam_policy_document.backend_secrets[each.key].json
 }
 
 ################################################################################
@@ -114,11 +163,12 @@ module "ec2_gateway" {
   create_security_group       = false
   ignore_ami_changes          = true
   iam_role_description        = "IAM role for EC2 instance"
-  iam_role_policies = {
-    AdministratorAccess = "arn:aws:iam::aws:policy/AdministratorAccess"
-  }
+  iam_role_policies           = local.host_iam_role_policies
 
-  metadata_options = local.metadata_options
+  metadata_options = {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
 
   enable_volume_tags = false
   root_block_device = {

@@ -36,6 +36,17 @@ module "auto_drive" {
     backend_secondary_eips = {
       "auto-drive-mainnet-public" = "10.0.101.250"
     }
+
+    backend_secrets = {
+      "auto-drive-mainnet-private" = ["MainnetPublishingPrivateKey2"]
+    }
+
+    # For the CloudWatch agent installed on the private backend
+    backend_iam_role_policies = {
+      "auto-drive-mainnet-private" = {
+        CloudWatchAgentServerPolicy = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+      }
+    }
   }
 
   database = {
