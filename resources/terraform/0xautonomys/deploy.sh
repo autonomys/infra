@@ -210,8 +210,13 @@ gateway_unit_loaded() {
     report skipped "$name: $AGENT has no systemd user manager running"
     return
   fi
-  if [ "$(as_agent systemctl --user show -p NeedDaemonReload --value openclaw-gateway.service)" != yes ]; then
+  local needs_reload
+  needs_reload="$(as_agent systemctl --user show -p NeedDaemonReload --value openclaw-gateway.service)" ||
+    fail "$name: could not ask $AGENT's systemd"
+  if [ "$needs_reload" = no ]; then
     report ok "$name"
+  elif [ "$needs_reload" != yes ]; then
+    fail "$name: systemd answered '$needs_reload' for NeedDaemonReload, not yes or no"
   elif $check; then
     drift=true
     report drift "$name: unit file changed on disk, would run daemon-reload"
@@ -233,9 +238,14 @@ validate_secrets() {
   if awk '!/^[[:space:]]*(#.*)?$/ && !/^[A-Za-z_][A-Za-z0-9_]*=/ { bad = 1 } END { exit !bad }' "$SECRETS_DIR/agent.env"; then
     fail "agent.env has a line that is not KEY=value, a comment or blank"
   fi
-  jq -e 'type == "object"' "$SECRETS_DIR/auto-respawn-wallet.json" >/dev/null 2>&1 ||
-    fail "auto-respawn-wallet.json is not a JSON object"
-  OAUTH_CLIENT_ID="$(jq -r '(.installed // .web // {}).client_id // empty' "$SECRETS_DIR/google-oauth-client.json" 2>/dev/null || true)"
+  # jq reads a file as a stream of documents, so -s is what catches extra content
+  # after the first one.
+  jq -e -s 'length == 1 and (.[0] | [.keyring.address, .keyring.encoded, .evmAddress, .evmKeystore]
+    | all(type == "string" and . != ""))' "$SECRETS_DIR/auto-respawn-wallet.json" >/dev/null 2>&1 ||
+    fail "auto-respawn-wallet.json is not a single JSON object with the wallet's keyring, evmAddress and evmKeystore"
+  OAUTH_CLIENT_ID="$(jq -e -r -s 'select(length == 1) | .[0] | .installed // .web
+    | select(.client_secret | type == "string" and . != "") | .client_id' "$SECRETS_DIR/google-oauth-client.json" 2>/dev/null)" ||
+    fail "google-oauth-client.json is not a single JSON object with a client_id and client_secret under installed or web"
   [[ $OAUTH_CLIENT_ID =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] ||
     fail "google-oauth-client.json holds no Google OAuth client ID"
 }
