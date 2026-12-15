@@ -70,6 +70,8 @@ cp user.auto.tfvars.example user.auto.tfvars
 # ssh_agent_identity to the output of: ssh-keygen -y -f ~/.ssh/0xautonomys.pem
 ```
 
+The box's ECDSA host key (`host_key`) is the same for everyone, so it is kept in Infisical as `common.auto.tfvars` and fetched with the secrets. Terraform checks it before it sends `deploy.sh` or the secrets, so a server answering in the box's place gets none of them. It isn't committed, since scanners index SSH host keys. A replaced box has new host keys, so its first deploy fails the check: take the new ECDSA key from the instance's console output, where cloud-init prints it between the `SSH HOST KEY KEYS` markers, put it in `common.auto.tfvars`, and plan and apply again. The apply stores it back in Infisical.
+
 ### 3. Plan and Apply
 
 ```bash

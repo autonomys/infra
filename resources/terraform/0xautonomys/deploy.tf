@@ -29,6 +29,7 @@ resource "null_resource" "deploy" {
     type           = "ssh"
     agent          = true
     agent_identity = var.ssh_agent_identity
+    host_key       = var.host_key
     timeout        = "120s"
   }
 
