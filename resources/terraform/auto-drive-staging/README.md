@@ -361,12 +361,13 @@ deploys them, and what decides the backend image's settings, layout and
 migrations.
 
 The public host runs what production's public host runs, at the versions
-production ran when this was built, so upgrades can be rehearsed here first:
+production ran when staging was last brought level with it (see "Bringing
+staging level with production"), so upgrades can be rehearsed here first:
 
 | Service                   | Image                                | Port | Published on |
 | ------------------------- | ------------------------------------ | ---- | ------------ |
 | `hasura`                  | `hasura/graphql-engine:v2.40.0.cli-migrations-v3` | 6565 | loopback |
-| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:99e753be` | 3000 | loopback |
+| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:e47e325b` | 3000 | loopback |
 | `backend-download-worker` | the same                             | 3030 | loopback |
 
 Both images are pinned by digest as well. The profiles are production's
@@ -390,7 +391,13 @@ false` copies the metadata only, which is the change in autonomys/auto-drive#946
 ### nginx and certificates
 
 Host nginx serves the site, with `nginx.conf` and the server blocks after
-production's `nginx/nginx.conf` and `nginx/backend.mainnet.public.conf`:
+production's `nginx/nginx.conf` and `nginx/backend.mainnet.public.conf` as they
+were at 99e753be. Production installs those files by hand, not in its deploys,
+and on 2026-12-09 its `/api` still sent 99e753be's CORS headers, so upstream's
+later CORS and security header changes (137a57c5 and autonomys/auto-drive#1008)
+are left out here too, although the compose file mirrors a later commit. The one
+later change taken is autonomys/auto-drive#1041, which keeps `/api` paths
+encoded:
 
 | Name                                      | Cloudflare  | Serves                                           |
 | ----------------------------------------- | ----------- | ------------------------------------------------ |
@@ -544,7 +551,10 @@ its health route without restarting, or if the migrations' second run, which
 
 Auth needs no sign-in provider's credentials: for Google, Discord and GitHub it
 takes the provider's own token from the caller and asks the provider whose it
-is. Those providers' client IDs and secrets belong to a frontend.
+is. Those providers' client IDs and secrets belong to a frontend. Wallet
+sign-ins are accepted only from staging's own site,
+`https://explorer.staging.ai3.storage`, which `main.tf` sets as
+`web3_allowed_origins`.
 
 ### Who can use staging
 
@@ -1096,6 +1106,66 @@ Push failures show in the Docker daemon's journal as `error sending batch`, whic
   recreates the node, and the farmer with it. The farm size and the reward
   address recreate only the farmer. The ports recreate both and swap the UFW
   rules.
+
+## Bringing staging level with production
+
+Staging's versions are pinned and production's move with each release, so
+staging falls behind. The backend and auth are moved here. The frontend is moved
+in autonomys/auto-drive, where Netlify deploys staging's site from the `staging`
+branch and production's from `production`.
+
+1. Find what production runs:
+
+   - The backend runs the `main` commit last merged into auto-drive's
+     `production` branch, which is merged as the backend is deployed:
+
+     ```bash
+     gh api repos/autonomys/auto-drive/commits/production --jq '.parents[1].sha'
+     ```
+
+     Check it against the last "Deploy Auto Drive Backend" run there. Run
+     without an image tag, that deploys `latest`, `main`'s newest build at the
+     time.
+   - Auth's Lambda is updated by hand, so it can trail the backend. Nothing
+     records its commit, so take the newest on `main` from before its last update:
+
+     ```bash
+     aws lambda get-function-configuration --function-name auto-drive-auth-v2 \
+       --region us-east-2 --query LastModified --output text
+     ```
+   - nginx is installed by hand too. Compare the templates with `sudo nginx -T`
+     on production's hosts, not with auto-drive's `nginx/`, which can be ahead.
+   - The gateway's apps are deployed by auto-files-gateway's own workflow.
+     Compare image digests on its host. Staging's can be ahead; leave them if so.
+
+2. Move the backend and auth images as "Changing what runs" describes. Change
+   `validate.sh` with them: it has its own copy of both, and the number of
+   migrations it expects auth to have recorded. Then plan. If the plan also
+   changes the farmers' images, apply that separately: it restarts their nodes,
+   which has stalled Chronos before.
+
+3. Open the frontend's PR, from a copy of `production`. auto-drive deletes a
+   PR's branch once it merges, so a PR from `production` itself could delete
+   `production`. The copy also keeps a later release out of the PR:
+
+   ```bash
+   gh api repos/autonomys/auto-drive/git/refs \
+     -f ref=refs/heads/chore/sync-staging-with-production \
+     -f sha="$(gh api repos/autonomys/auto-drive/commits/production --jq .sha)"
+   gh pr create --repo autonomys/auto-drive --base staging \
+     --head chore/sync-staging-with-production \
+     --title "Sync Staging with Production" \
+     --body "Approve, but leave the merge until staging's apply has finished."
+   ```
+
+4. Once it is approved, apply, and merge it as soon as the apply finishes, since
+   the frontend and auth can depend on each other's version:
+   autonomys/auto-drive#978, for one, changed the chain ID wallets sign in with
+   on both sides. Use a merge commit. A squash would drop the shared history and
+   could make the next sync conflict.
+
+5. Run `validate.sh` for `public`, `private` and `services`. Once Netlify has
+   rebuilt the site, sign in with a wallet, which `validate.sh` doesn't cover.
 
 ## Rules for these hosts
 
