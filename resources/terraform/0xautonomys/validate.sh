@@ -12,10 +12,12 @@ GREEN='\033[0;32m'
 RED='\033[0;31m'
 NC='\033[0m'
 
+# Passes when the output contains the expected text, or equals it when the
+# fourth argument is "exact".
 check() {
-  local desc="$1" cmd="$2" expected="$3"
+  local desc="$1" cmd="$2" expected="$3" match="${4:-contains}"
   result=$(ssh -o ConnectTimeout=5 "$HOST" "$cmd" 2>/dev/null || echo "COMMAND_FAILED")
-  if [[ "$result" == *"$expected"* ]]; then
+  if [[ "$result" == "$expected" || ($match == contains && "$result" == *"$expected"*) ]]; then
     echo -e "  ${GREEN}PASS${NC}: $desc"
     PASS=$((PASS + 1))
   else
@@ -56,8 +58,8 @@ check "UFW SSH rule" "sudo ufw status" "22/tcp"
 # --- Services ---
 echo ""
 echo "[Services]"
-check "fail2ban running" "systemctl is-active fail2ban" "active"
-check "unattended-upgrades active" "systemctl is-active unattended-upgrades" "active"
+check "fail2ban running" "systemctl is-active fail2ban" "active" exact
+check "unattended-upgrades active" "systemctl is-active unattended-upgrades" "active" exact
 check "ModemManager disabled" \
   "systemctl is-enabled ModemManager 2>/dev/null || echo disabled" "disabled"
 check "multipathd disabled" \
@@ -77,7 +79,8 @@ check "autonomys SSH authorized_keys" \
 # --- Node.js ---
 echo ""
 echo "[Node.js]"
-check "System Node.js installed" "/usr/bin/node --version" "v24"
+check "System Node.js 24, at least 24.16" \
+  "/usr/bin/node -p 'const [major, minor] = process.versions.node.split(\".\").map(Number); major === 24 && minor >= 16 ? \"ok\" : process.version'" "ok" exact
 check "Node.js held" "apt-mark showhold" "nodejs"
 check "OpenClaw installed on the system Node" \
   "ls -la /usr/bin/openclaw 2>/dev/null || echo missing" "lib/node_modules/openclaw"
@@ -108,7 +111,7 @@ check "Auto-reboot disabled" \
 echo ""
 echo "[OpenClaw]"
 check "Gateway service running" \
-  "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user is-active openclaw-gateway" "active"
+  "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user is-active openclaw-gateway" "active" exact
 check "EnvironmentFile override" \
   "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user cat openclaw-gateway 2>/dev/null" "EnvironmentFile"
 check ".env exists" \
