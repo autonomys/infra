@@ -368,9 +368,11 @@ module "auth" {
   jwt_public_key  = var.hasura_jwt_public_key
   api_secret      = var.auth_service_api_key
 
-  # production's value
   settings = {
+    # production's value
     cors_allowed_origins = "*"
+    # staging's own site: the module's default is production's
+    web3_allowed_origins = "https://explorer.staging.ai3.storage"
   }
 }
 

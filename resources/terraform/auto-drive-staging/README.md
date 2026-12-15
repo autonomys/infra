@@ -551,7 +551,10 @@ its health route without restarting, or if the migrations' second run, which
 
 Auth needs no sign-in provider's credentials: for Google, Discord and GitHub it
 takes the provider's own token from the caller and asks the provider whose it
-is. Those providers' client IDs and secrets belong to a frontend.
+is. Those providers' client IDs and secrets belong to a frontend. Wallet
+sign-ins are accepted only from staging's own site,
+`https://explorer.staging.ai3.storage`, which `main.tf` sets as
+`web3_allowed_origins`.
 
 ### Who can use staging
 
