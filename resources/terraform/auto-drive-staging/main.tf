@@ -136,10 +136,10 @@ locals {
   # over the live host, for an installer.sh change say, keeps it
   services_database_id = sha1(lookup(var.mesh_public_keys, "services", ""))
 
-  # what production ran on 2026-11-12, so upgrades are rehearsed here first; the
+  # what production ran on 2026-12-09, so upgrades are rehearsed here first; the
   # backend tag is the commit the module's compose file mirrors
   backend_images = {
-    backend = "ghcr.io/autonomys/auto-drive-backend:99e753be@sha256:78288688bf82fd87101eea25bed789410ef4ade33085978432dc91df0d7d80d2"
+    backend = "ghcr.io/autonomys/auto-drive-backend:e47e325b@sha256:15b0c2a0f55789b648da28580955c3028643c625f066eb023cb83565f4059e02"
     hasura  = "hasura/graphql-engine:v2.40.0.cli-migrations-v3@sha256:68b16a019e4f6f3136fb09ef26a934c718e3ff74eab76d52244abccb8fd80b55"
   }
 
@@ -352,10 +352,10 @@ module "auth" {
     staging_dir  = module.private.staging_dir
   }
 
-  # A prerelease build of autonomys/auto-drive#966's head, the first to publish
-  # an auth image. Move it to the merge commit's tag once that merges, as main's
-  # builds are tagged with their commit.
-  image = "ghcr.io/autonomys/auto-drive-auth:snapshot-6554f564@sha256:c689550a14ffa2815f81164283a388133548b1da3742628e30fee8d9a7771ffd"
+  # The commit production's auth Lambda was built from on 2026-12-03. The Lambda
+  # is updated by hand, apart from the backend deploys, so this can trail the
+  # backend's tag.
+  image = "ghcr.io/autonomys/auto-drive-auth:4328fb7a@sha256:944f22dc45886fe94a28f84b269505828b7b53216576d3ad5e47e9279a21d7ff"
   port  = local.auth_port
 
   database_url = local.auth_database_url

@@ -76,7 +76,7 @@ RABBITMQ_IMAGE="rabbitmq:3.13.7-management"
 LOKI_URL="https://logging.subspace.network/loki/api/v1/push"
 BACKEND_DIR="$DEPLOY_DIR/auto-drive"
 BACKEND_PROJECT="auto-drive"
-BACKEND_IMAGE="ghcr.io/autonomys/auto-drive-backend:99e753be@sha256:78288688bf82fd87101eea25bed789410ef4ade33085978432dc91df0d7d80d2"
+BACKEND_IMAGE="ghcr.io/autonomys/auto-drive-backend:e47e325b@sha256:15b0c2a0f55789b648da28580955c3028643c625f066eb023cb83565f4059e02"
 HASURA_IMAGE="hasura/graphql-engine:v2.40.0.cli-migrations-v3@sha256:68b16a019e4f6f3136fb09ef26a934c718e3ff74eab76d52244abccb8fd80b55"
 PUBLIC_APP_HOST="public.staging.auto-drive.autonomys.xyz"
 PUBLIC_CERT_NAMES="public.staging.auto-drive.autonomys.xyz s3.staging.auto-drive.autonomys.xyz"
@@ -89,13 +89,13 @@ PRIVATE_SERVICES="hasura=6565 backend-api=3000 backend-worker=3030 backend-publi
 PRIVATE_INGRESS_RANGES="173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22"
 AUTH_DIR="$DEPLOY_DIR/auto-drive-auth"
 AUTH_PROJECT="auto-drive-auth"
-AUTH_IMAGE="ghcr.io/autonomys/auto-drive-auth:snapshot-6554f564@sha256:c689550a14ffa2815f81164283a388133548b1da3742628e30fee8d9a7771ffd"
+AUTH_IMAGE="ghcr.io/autonomys/auto-drive-auth:4328fb7a@sha256:944f22dc45886fe94a28f84b269505828b7b53216576d3ad5e47e9279a21d7ff"
 AUTH_PORT=3040
 SERVICES_MESH_ADDRESS="10.77.0.10"
 FARMER_DIR="$DEPLOY_DIR/subspace-farmer"
 FARMER_PROJECT="subspace-farmer"
-FARMER_NODE_IMAGE="ghcr.io/autonomys/node:chronos-2026-11-25@sha256:2de1ff724131c96e1e9c58e7c34fd93fa4c7e622a90d0ebb0648596cac602514"
-FARMER_IMAGE="ghcr.io/autonomys/farmer:chronos-2026-11-25@sha256:3337a64de13117d4d39d2ddfdb1602998a03d80ae92eaa9c8fb1660bf60df8ed"
+FARMER_NODE_IMAGE="ghcr.io/autonomys/node:chronos-2026-12-06@sha256:4df95d0f2639ca2f6f3e12dae9ecec14a42c463d34bfb1e43284d1d799342db6"
+FARMER_IMAGE="ghcr.io/autonomys/farmer:chronos-2026-12-06@sha256:36dde283fb8d4bd065e3dbce448b25a84ba1853172123562ffb7b3951a5bf7c5"
 FARMER_SYNC="full"
 # the node's P2P and DSN ports, then the farmer's
 FARMER_NODE_PORT=30343
@@ -633,7 +633,7 @@ services_checks() {
   echo ""
   echo "[Backends, from here]"
   check "Auth's migrations recorded" \
-    "sudo docker exec $PG psql -X -At -U postgres -d auth -c 'SELECT count(*) FROM auth_migrations'" "8"
+    "sudo docker exec $PG psql -X -At -U postgres -d auth -c 'SELECT count(*) FROM auth_migrations'" "13"
   # the publish worker is the only on-chain publisher: a second consumer, on any
   # host, would hand out the same nonces
   check "Exactly one consumer on the publish queue" \

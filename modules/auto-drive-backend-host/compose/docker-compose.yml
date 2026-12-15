@@ -3,7 +3,7 @@
 # names and profiles. Values come from the .env Terraform writes beside this
 # file. upstream-diff.sh in this module shows what has changed upstream since;
 # move the commit when this file catches up.
-# upstream: 99e753be67c8e4404ebbb96c25c6eac66f3a8d37
+# upstream: e47e325b97ef834332a11a7da1c399b64a3be27c
 #
 # Where it differs from upstream:
 # - ports are published on PUBLISH_ADDRESS rather than every interface
