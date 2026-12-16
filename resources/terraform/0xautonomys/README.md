@@ -212,6 +212,8 @@ None of these are in the repo. The box's own secrets are kept in the infra proje
 4. A changed `.env` takes effect when the gateway next starts: `ssh 0xautonomys-agent systemctl --user restart openclaw-gateway`.
 5. Change the other copies in the table by hand.
 
+A new Google OAuth client is installed beside the old one, since the file is named after its client ID. Once `gog auth` has signed in with the new one, delete the old `client_secret_*.json` from `~/.openclaw/credentials/`. `validate.sh` fails until only one is left.
+
 ## Validation
 
 Run `validate.sh` to verify the live instance matches the spec:

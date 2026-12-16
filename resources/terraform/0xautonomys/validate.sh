@@ -120,8 +120,8 @@ check ".env permissions (600)" \
   "sudo stat -c '%a' /home/autonomys/.openclaw/.env" "600"
 check "wallet permissions (600)" \
   "sudo stat -c '%a' /home/autonomys/.openclaw/auto-respawn/wallets/0xautonomys.json" "600"
-check "Google OAuth client present, permissions (600)" \
-  "sudo sh -c 'set -- /home/autonomys/.openclaw/credentials/client_secret_*.json; [ -e \$1 ] || { echo missing; exit 0; }; for f; do [ \$(stat -c %a \$f) = 600 ] || { echo loose; exit 0; }; done; echo all-600'" "all-600"
+check "One Google OAuth client, permissions (600)" \
+  "sudo sh -c 'set -- /home/autonomys/.openclaw/credentials/client_secret_*.json; [ -e \$1 ] || { echo missing; exit 0; }; [ \$# -eq 1 ] || { echo \$# files; exit 0; }; stat -c %a \$1'" "600" exact
 check "Service directory not group or world writable" \
   "sudo -u autonomys sh -c 'n=\$(find /home/autonomys/.config /home/autonomys/.config/systemd /home/autonomys/.config/systemd/user -maxdepth 0 -type d ! -perm /022 2>/dev/null | wc -l); [ \$n -eq 3 ] && echo all-3-ok || echo only-\$n-of-3-ok'" "all-3-ok"
 
