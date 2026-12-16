@@ -111,11 +111,14 @@ function load_sync_record() {
   done < "$SYNC_RECORD"
 }
 
+# A file missing from the record counts as new and gets stored, so a failed write
+# must leave the old record in place rather than a partial one.
 function save_sync_record() {
-  local file
+  local file lines=""
   for file in "${!SYNCED_HASHES[@]}"; do
-    echo "${SYNCED_HASHES[$file]} $file"
-  done > "$SYNC_RECORD"
+    lines+="${SYNCED_HASHES[$file]} $file"$'\n'
+  done
+  printf '%s' "$lines" > "$SYNC_RECORD.new" && mv -f "$SYNC_RECORD.new" "$SYNC_RECORD"
 }
 
 function hash_file() {
@@ -294,7 +297,7 @@ function check_secrets() (
 
   # With no record yet, a partial one would make apply store the unknown files as new
   if [[ ${#unknown[@]} -eq 0 ]]; then
-    save_sync_record
+    save_sync_record || return 1
   else
     echo "WARNING: planned with secrets that differ from Infisical's: ${unknown[*]}"
     echo "This checkout has no record of its last fetch, so they may be local edits or outdated copies."
