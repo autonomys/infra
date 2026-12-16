@@ -367,7 +367,7 @@ staging level with production"), so upgrades can be rehearsed here first:
 | Service                   | Image                                | Port | Published on |
 | ------------------------- | ------------------------------------ | ---- | ------------ |
 | `hasura`                  | `hasura/graphql-engine:v2.40.0.cli-migrations-v3` | 6565 | loopback |
-| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:e47e325b` | 3000 | loopback |
+| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:ff13095c` | 3000 | loopback |
 | `backend-download-worker` | the same                             | 3030 | loopback |
 
 Both images are pinned by digest as well. The profiles are production's
@@ -488,10 +488,10 @@ up to the image's metadata and migrations.
 task manager and the object-mapping listener in the worker, and it is what lets
 the publish worker sign. The host's other settings are production's private
 host's: the confirmation depth, the log level, the broker prefetch, the
-attribution start and the API description URL, under this host's name. Payments
-stay off (`BUY_CREDITS_ACTIVE` unset, the contract address zero) until there is
-a credits contract on Chronos' Auto EVM; production runs them, so its payment
-settings are left out too.
+attribution start, the cap on partner end users and the API description URL,
+under this host's name. Payments stay off (`BUY_CREDITS_ACTIVE` unset, the
+contract address zero) until there is a credits contract on Chronos' Auto EVM;
+production runs them, so its payment settings are left out too.
 
 ### The publish worker
 
