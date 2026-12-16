@@ -421,15 +421,8 @@ case "$ACTION" in
   apply)
     echo "Applying terraform deployment for project: $PROJECT"
     check_plan || exit 1
-    secret_notes=$(check_secrets) || exit 1
-    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$PLAN_FILE"
-    apply_status=$?
-    if [[ -n "$secret_notes" ]]; then
-      echo "$secret_notes" >&2
-    fi
-    if [[ "$apply_status" -ne 0 ]]; then
-      exit "$apply_status"
-    fi
+    check_secrets >&2 || exit 1
+    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$PLAN_FILE" || exit
     changed=$(secrets_changed_since_plan) || exit 1
     if [[ -n "$changed" ]]; then
       echo "ERROR: applied, but secrets were NOT stored to Infisical, because these changed during the apply: $changed" >&2
