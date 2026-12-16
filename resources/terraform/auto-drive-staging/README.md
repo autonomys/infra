@@ -405,6 +405,10 @@ encoded:
 | `s3.staging.auto-drive.autonomys.xyz`     | not proxied | the S3 API at its root                           |
 | `gateway.staging.autonomys.xyz`           | proxied     | the same routes as the app name (below)          |
 
+As in production, each HTTPS server takes its ciphers and session settings from
+certbot's `/etc/letsencrypt/options-ssl-nginx.conf`, which certbot's nginx
+authenticator writes when it issues the certificate (below).
+
 The gateway alias is a CNAME to the app name, as production's
 `gateway.autonomys.xyz` is. Cloudflare's Full mode reaches the origin over
 HTTPS, and with no 443 server of its own the alias lands on the app's, the first
