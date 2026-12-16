@@ -18,6 +18,10 @@ ACTION=$2
 SYNC_RECORD="$RESOURCES_PATH/$PROJECT/.synced-secrets"
 declare -A SYNCED_HASHES
 
+PLAN_FILE="$RESOURCES_PATH/$PROJECT/$PROJECT.tfplan"
+# Hashes of the plan file and of the secret files it was made with
+PLAN_RECORD="$RESOURCES_PATH/$PROJECT/.planned-secrets"
+
 # Allowed projects as a map with their secrets to fetch and store from infisical (requires bash 4+ with associative arrays)
 declare -A VALID_PROJECTS
 VALID_PROJECTS=(
@@ -45,6 +49,7 @@ VALID_ACTIONS=("init" "upgrade" "plan" "apply" "destroy" "store-secrets" "fetch-
 
 function show_help() {
   echo "Usage: ${RESOURCES_PATH}/${SCRIPT_NAME} <project> <action>"
+  echo "       ${RESOURCES_PATH}/${SCRIPT_NAME} <project> plan [terraform plan options]"
   echo "Valid projects:"
   for proj in "${!VALID_PROJECTS[@]}"; do
     echo "  - $proj"
@@ -325,6 +330,50 @@ function check_secrets() (
   fi
 )
 
+function hash_local_secrets() {
+  local file_list f hash
+  IFS=',' read -ra file_list <<< "${VALID_PROJECTS[$PROJECT]}"
+  for f in "${file_list[@]}"; do
+    hash=missing
+    if [[ -f "$RESOURCES_PATH/$PROJECT/$f" ]]; then
+      hash=$(hash_file "$RESOURCES_PATH/$PROJECT/$f") || return 1
+    fi
+    echo "$hash $f"
+  done
+}
+
+# print the secret files that differ from those the plan was made with
+function secrets_changed_since_plan() {
+  local current line changed=()
+  current=$(hash_local_secrets) || return 1
+  while read -r line; do
+    if [[ -n "$line" ]] && ! grep -qxF -- "$line" "$PLAN_RECORD"; then
+      changed+=("${line#* }")
+    fi
+  done <<< "$current"
+  echo "${changed[*]}"
+}
+
+function check_plan() {
+  local plan_hash changed
+  if [[ ! -f "$PLAN_FILE" ]]; then
+    echo "ERROR: project $PROJECT has no plan to apply. Run '$SCRIPT_NAME $PROJECT plan' first." >&2
+    return 1
+  fi
+  plan_hash=$(hash_file "$PLAN_FILE") || return 1
+  if ! grep -qxF -- "$plan_hash $PROJECT.tfplan" "$PLAN_RECORD" 2>/dev/null; then
+    echo "ERROR: not applying, because this plan was made by terraform directly or by an older $SCRIPT_NAME, so its secrets were not checked." >&2
+    echo "Run '$SCRIPT_NAME $PROJECT plan' again. It takes terraform plan options such as -target." >&2
+    return 1
+  fi
+  changed=$(secrets_changed_since_plan) || return 1
+  if [[ -n "$changed" ]]; then
+    echo "ERROR: not applying, because these secrets changed after the plan was made: $changed" >&2
+    echo "Run '$SCRIPT_NAME $PROJECT plan' again." >&2
+    return 1
+  fi
+}
+
 if [ -z "$PROJECT" ] || [ -z "$ACTION" ]; then
   show_help
 fi
@@ -337,6 +386,11 @@ validate_project "$PROJECT"
 
 validate_action "$ACTION"
 
+if [[ $# -gt 2 && "$ACTION" != "plan" ]]; then
+  echo "Only plan takes terraform options, not $ACTION: ${*:3}"
+  show_help
+fi
+
 case "$ACTION" in
   init)
     echo "Initializing terraform for project: $PROJECT"
@@ -345,9 +399,16 @@ case "$ACTION" in
     ;;
   plan)
     echo "Planning terraform deployment for project: $PROJECT"
+    rm -f "$PLAN_FILE" "$PLAN_RECORD" || exit 1
     secret_notes=$(check_secrets) || exit 1
-    terraform -chdir="$RESOURCES_PATH/$PROJECT" plan -out="$RESOURCES_PATH/$PROJECT/$PROJECT.tfplan"
+    planned_secrets=$(hash_local_secrets) || exit 1
+    terraform -chdir="$RESOURCES_PATH/$PROJECT" plan "${@:3}" -out="$PLAN_FILE"
     plan_status=$?
+    # With -detailed-exitcode, 2 is a successful plan that has changes
+    if [[ "$plan_status" -eq 0 || "$plan_status" -eq 2 ]]; then
+      plan_hash=$(hash_file "$PLAN_FILE") || exit 1
+      printf '%s\n' "$plan_hash $PROJECT.tfplan" "$planned_secrets" > "$PLAN_RECORD" || exit 1
+    fi
     if [[ -n "$secret_notes" ]]; then
       echo "$secret_notes" >&2
     fi
@@ -355,7 +416,14 @@ case "$ACTION" in
     ;;
   apply)
     echo "Applying terraform deployment for project: $PROJECT"
-    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$RESOURCES_PATH/$PROJECT/$PROJECT.tfplan" && \
+    check_plan || exit 1
+    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$PLAN_FILE" || exit
+    changed=$(secrets_changed_since_plan) || exit 1
+    if [[ -n "$changed" ]]; then
+      echo "ERROR: applied, but secrets were NOT stored to Infisical, because these changed during the apply: $changed" >&2
+      echo "Plan and apply again to deploy and store them." >&2
+      exit 1
+    fi
     store_edited_secrets
     ;;
   upgrade)

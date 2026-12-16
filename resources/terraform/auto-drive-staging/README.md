@@ -217,7 +217,7 @@ before the gateway's deploy runs against it:
 3. Apply the other members' meshes only, so the gateway reaches the new host:
 
    ```bash
-   terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+   ./resources/terraform/manage.sh auto-drive-staging plan \
      -target=module.files_gateway.module.mesh -target=module.public.module.mesh
    ```
 
@@ -887,13 +887,12 @@ A new backend host can't reach the services host until its key is recorded, so
 its first apply stops at the mesh:
 
 ```bash
-terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+./resources/terraform/manage.sh auto-drive-staging plan \
   -target=module.public.module.mesh
 ```
 
-Apply a plan like this one with
-`./resources/terraform/manage.sh auto-drive-staging apply`, which applies the
-plan file it writes. Then record the key, plan and apply in full. The private
+Apply it with `./resources/terraform/manage.sh auto-drive-staging apply`. Then
+record the key, plan and apply in full. The private
 backend is the same, with `-target=module.private.module.mesh`; auth deploys
 with it in the full apply.
 
@@ -903,7 +902,7 @@ same way, with `-target=module.files_gateway.module.mesh`. On a first build of
 every host, the first apply covers the services host and the other meshes:
 
 ```bash
-terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+./resources/terraform/manage.sh auto-drive-staging plan \
   -target=module.services -target=module.public.module.mesh -target=module.private.module.mesh \
   -target=module.files_gateway.module.mesh
 ```
@@ -1121,7 +1120,7 @@ apply in full. Every host here is rebuilt that way.
 For the services host, the first apply:
 
 ```bash
-terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+./resources/terraform/manage.sh auto-drive-staging plan \
   -replace=module.services.module.host.null_resource.bootstrap -target=module.services
 ```
 
@@ -1147,7 +1146,7 @@ new blocks. Re-archiving from early blocks takes hours.
 For the public backend, the first apply:
 
 ```bash
-terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+./resources/terraform/manage.sh auto-drive-staging plan \
   -replace=module.public.module.host.null_resource.bootstrap -target=module.public.module.mesh
 ```
 
@@ -1164,7 +1163,7 @@ deploy, whose migrations reach the services host's Postgres over the mesh, waits
 for the full apply, and its node then resyncs from genesis:
 
 ```bash
-terraform -chdir=resources/terraform/auto-drive-staging plan -out=auto-drive-staging.tfplan \
+./resources/terraform/manage.sh auto-drive-staging plan \
   -replace=module.files_gateway.module.host.null_resource.bootstrap -target=module.files_gateway.module.mesh
 ```
 

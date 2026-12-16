@@ -90,11 +90,13 @@ All project management goes through `resources/terraform/manage.sh`:
 ./manage.sh <project> init            # Initialize Terraform (also fetches secrets)
 ./manage.sh <project> upgrade         # Upgrade providers (also fetches secrets)
 ./manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan (stops if local secrets are outdated)
-./manage.sh <project> apply           # Apply plan (also stores edited secrets back)
+./manage.sh <project> apply           # Apply the plan made by `plan`, if its secrets are unchanged (also stores edited secrets back)
 ./manage.sh <project> destroy         # Destroy resources (also stores edited secrets back)
 ./manage.sh <project> output          # Show Terraform outputs
 ./manage.sh <project> store-secrets   # Store every secret file to Infisical, edited or not
 ```
+
+`plan` passes any further options to terraform, for example `./manage.sh <project> plan -target=<address>`. `apply` refuses a plan made by running terraform directly.
 
 ## Secrets Management
 
@@ -117,7 +119,9 @@ Secrets are managed through [Infisical](https://infisical.com/) via a Docker con
 
 If Infisical cannot be reached, `plan` continues with a warning.
 
-After `apply` or `destroy`, the local files are compared with the record only:
+`plan` removes the previous plan first, and records the new one with a hash of each secret file in the gitignored `.planned-secrets`. `apply` refuses a plan without that record, or one whose secret files have changed since, so it only deploys and stores the secrets that were planned.
+
+After `apply` or `destroy`, the local files are compared with `.synced-secrets` only:
 
 | Local file | Stored |
 |------------|--------|
