@@ -4,6 +4,9 @@
 *.tfvars
 config.toml
 proxied.json
+resources/terraform/0xautonomys/agent.env
+resources/terraform/0xautonomys/auto-respawn-wallet.json
+resources/terraform/0xautonomys/google-oauth-client.json
 .DS_Store
 backend_config.hcl
 node_keys.txt

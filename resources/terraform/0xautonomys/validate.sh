@@ -12,10 +12,12 @@ GREEN='\033[0;32m'
 RED='\033[0;31m'
 NC='\033[0m'
 
+# Passes when the output contains the expected text, or equals it when the
+# fourth argument is "exact".
 check() {
-  local desc="$1" cmd="$2" expected="$3"
+  local desc="$1" cmd="$2" expected="$3" match="${4:-contains}"
   result=$(ssh -o ConnectTimeout=5 "$HOST" "$cmd" 2>/dev/null || echo "COMMAND_FAILED")
-  if [[ "$result" == *"$expected"* ]]; then
+  if [[ "$result" == "$expected" || ($match == contains && "$result" == *"$expected"*) ]]; then
     echo -e "  ${GREEN}PASS${NC}: $desc"
     PASS=$((PASS + 1))
   else
@@ -34,6 +36,8 @@ echo "[Instance]"
 check "Hostname" "hostname" "0xautonomys"
 check "Timezone" "timedatectl show -p Timezone --value" "UTC"
 check "Ubuntu 24.04" "lsb_release -rs" "24.04"
+check "Swapfile on" "swapon --show=NAME --noheadings" "/swapfile"
+check "Swapfile in fstab" "grep -E '^/swapfile[[:space:]]' /etc/fstab" "/swapfile"
 
 # --- SSH hardening ---
 echo ""
@@ -54,8 +58,8 @@ check "UFW SSH rule" "sudo ufw status" "22/tcp"
 # --- Services ---
 echo ""
 echo "[Services]"
-check "fail2ban running" "systemctl is-active fail2ban" "active"
-check "unattended-upgrades active" "systemctl is-active unattended-upgrades" "active"
+check "fail2ban running" "systemctl is-active fail2ban" "active" exact
+check "unattended-upgrades active" "systemctl is-active unattended-upgrades" "active" exact
 check "ModemManager disabled" \
   "systemctl is-enabled ModemManager 2>/dev/null || echo disabled" "disabled"
 check "multipathd disabled" \
@@ -75,9 +79,13 @@ check "autonomys SSH authorized_keys" \
 # --- Node.js ---
 echo ""
 echo "[Node.js]"
-check "System Node.js installed" "/usr/bin/node --version" "v22"
-check "openclaw symlink exists" \
-  "ls -la /usr/local/bin/openclaw 2>/dev/null || echo missing" "/home/autonomys/.nvm"
+check "System Node.js 24, at least 24.16" \
+  "/usr/bin/node -p 'const [major, minor] = process.versions.node.split(\".\").map(Number); major === 24 && minor >= 16 ? \"ok\" : process.version'" "ok" exact
+check "Node.js held" "apt-mark showhold" "nodejs"
+check "OpenClaw installed on the system Node" \
+  "ls -la /usr/bin/openclaw 2>/dev/null || echo missing" "lib/node_modules/openclaw"
+check "OpenClaw version" \
+  "jq -r .version /usr/lib/node_modules/openclaw/package.json" "2026.10.34"
 
 # --- journald ---
 echo ""
@@ -103,23 +111,33 @@ check "Auto-reboot disabled" \
 echo ""
 echo "[OpenClaw]"
 check "Gateway service running" \
-  "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user is-active openclaw-gateway" "active"
+  "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user is-active openclaw-gateway" "active" exact
 check "EnvironmentFile override" \
   "sudo -u autonomys XDG_RUNTIME_DIR=/run/user/\$(id -u autonomys) systemctl --user cat openclaw-gateway 2>/dev/null" "EnvironmentFile"
 check ".env exists" \
   "sudo test -f /home/autonomys/.openclaw/.env && echo exists" "exists"
 check ".env permissions (600)" \
   "sudo stat -c '%a' /home/autonomys/.openclaw/.env" "600"
+check "wallet permissions (600)" \
+  "sudo stat -c '%a' /home/autonomys/.openclaw/auto-respawn/wallets/0xautonomys.json" "600"
+check "One Google OAuth client, permissions (600)" \
+  "sudo sh -c 'set -- /home/autonomys/.openclaw/credentials/client_secret_*.json; [ -e \$1 ] || { echo missing; exit 0; }; [ \$# -eq 1 ] || { echo \$# files; exit 0; }; stat -c %a \$1'" "600" exact
+check "Service directory not group or world writable" \
+  "sudo -u autonomys sh -c 'n=\$(find /home/autonomys/.config /home/autonomys/.config/systemd /home/autonomys/.config/systemd/user -maxdepth 0 -type d ! -perm /022 2>/dev/null | wc -l); [ \$n -eq 3 ] && echo all-3-ok || echo only-\$n-of-3-ok'" "all-3-ok"
 
 # --- Workspace ---
 echo ""
 echo "[Workspace]"
 check "SOUL.md" \
   "sudo test -f /home/autonomys/.openclaw/workspace/SOUL.md && echo exists" "exists"
-check "HEARTBEAT.md" \
-  "sudo test -f /home/autonomys/.openclaw/workspace/HEARTBEAT.md && echo exists" "exists"
-check "Auto Drive skill" \
-  "sudo test -d /home/autonomys/.openclaw/workspace/skills/auto-drive && echo exists" "exists"
+check "AGENTS.md" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/AGENTS.md && echo exists" "exists"
+check "auto-memory skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/auto-memory/SKILL.md && echo exists" "exists"
+check "auto-respawn skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/auto-respawn/SKILL.md && echo exists" "exists"
+check "engagement-tracker skill" \
+  "sudo test -f /home/autonomys/.openclaw/workspace/skills/engagement-tracker/SKILL.md && echo exists" "exists"
 
 # --- Cron ---
 echo ""

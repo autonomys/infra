@@ -57,3 +57,25 @@ variable "security_group_name" {
   type        = string
   default     = "launch-wizard-4"
 }
+
+variable "ssh_user" {
+  description = "User Terraform connects as to run deploy.sh"
+  type        = string
+  default     = "ubuntu"
+}
+
+variable "ssh_agent_identity" {
+  description = "Agent key Terraform offers first: its comment as `ssh-add -l` shows it, or the absolute path of its key file. The public key text itself matches nothing."
+  type        = string
+}
+
+variable "host_key" {
+  description = "The box's ECDSA host key (\"ecdsa-sha2-nistp256 AAAA...\"), checked before deploy.sh or the secrets are sent. Terraform's SSH client asks for an ECDSA key first, so an ed25519 key here fails as a mismatch."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^ecdsa-sha2-nistp(256|384|521) [A-Za-z0-9+/]+=*$", var.host_key))
+    error_message = "host_key must be the box's ECDSA public key, \"ecdsa-sha2-nistp256 AAAA...\", without a host name or comment."
+  }
+}
