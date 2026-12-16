@@ -112,6 +112,7 @@ Secrets are managed through [Infisical](https://infisical.com/) via a Docker con
 | Outdated: changed in Infisical since the last fetch, or missing locally | Stops. Run `fetch-secrets`, then plan again |
 | Edited, or not in Infisical yet | Continues and names the file |
 | Changed both locally and in Infisical | Stops. Save the edit, run `fetch-secrets`, make the edit again and plan |
+| Removed from Infisical since the last fetch or store | Stops. Delete the local copy, or run `store-secrets` to put it back |
 | Different from Infisical's, when the checkout has no record yet | Continues with a warning, as it may be an edit or an outdated copy |
 
 If Infisical cannot be reached, `plan` continues with a warning.

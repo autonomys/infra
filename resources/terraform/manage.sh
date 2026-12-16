@@ -255,13 +255,21 @@ function check_secrets() (
   fi
 
   has_record=true
+  SYNCED_HASHES=()
   load_sync_record || has_record=false
-  outdated=() conflicting=() edited=() unknown=() not_in_infisical=()
+  outdated=() conflicting=() edited=() unknown=() removed=() not_in_infisical=()
   IFS=',' read -ra file_list <<< "$files"
   for f in "${file_list[@]}"; do
     local_file="$RESOURCES_PATH/$PROJECT/$f"
+    recorded_hash=${SYNCED_HASHES[$f]}
     if [[ ! -f "$staging/$f" ]]; then
-      [[ -f "$local_file" ]] && not_in_infisical+=("$f")
+      if [[ ! -f "$local_file" ]]; then
+        unset "SYNCED_HASHES[$f]"
+      elif [[ -n "$recorded_hash" ]]; then
+        removed+=("$f")
+      else
+        not_in_infisical+=("$f")
+      fi
       continue
     fi
     if [[ ! -f "$local_file" ]]; then
@@ -274,23 +282,29 @@ function check_secrets() (
       SYNCED_HASHES["$f"]=$local_hash
     elif [[ "$has_record" == false ]]; then
       unknown+=("$f")
-    elif [[ "$local_hash" == "${SYNCED_HASHES[$f]}" ]]; then
+    elif [[ "$local_hash" == "$recorded_hash" ]]; then
       outdated+=("$f")
-    elif [[ "$remote_hash" == "${SYNCED_HASHES[$f]}" ]]; then
+    elif [[ "$remote_hash" == "$recorded_hash" ]]; then
       edited+=("$f")
     else
       conflicting+=("$f")
     fi
   done
 
-  if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 ]]; then
+  if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 || ${#removed[@]} -gt 0 ]]; then
     possible_edits=("${edited[@]}" "${conflicting[@]}" "${unknown[@]}")
     {
       echo "ERROR: not planning, because secrets for project $PROJECT are out of date."
       [[ ${#outdated[@]} -gt 0 ]] && echo "Changed in Infisical since the last fetch, or missing here: ${outdated[*]}"
       [[ ${#conflicting[@]} -gt 0 ]] && echo "Changed both here and in Infisical: ${conflicting[*]}"
-      echo "Run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then plan again."
-      [[ ${#possible_edits[@]} -gt 0 ]] && echo "The fetch discards any local edits to these, so save them first: ${possible_edits[*]}"
+      if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 ]]; then
+        echo "Run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then plan again."
+        [[ ${#possible_edits[@]} -gt 0 ]] && echo "The fetch discards any local edits to these, so save them first: ${possible_edits[*]}"
+      fi
+      if [[ ${#removed[@]} -gt 0 ]]; then
+        echo "Removed from Infisical, but still here: ${removed[*]}"
+        echo "Delete the local copy, or put it back with '$SCRIPT_NAME $PROJECT store-secrets', which overwrites Infisical with every local file."
+      fi
     } >&2
     return 1
   fi
