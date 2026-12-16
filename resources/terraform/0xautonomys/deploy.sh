@@ -95,7 +95,11 @@ swap_file() {
   fi
   if [ ! -e "$SWAPFILE" ]; then
     install -m 600 /dev/null "$SWAPFILE.deploy-new"
-    fallocate -l "$SWAP_SIZE" "$SWAPFILE.deploy-new"
+    # A failed fallocate keeps the space it did get, leaving the disk full.
+    if ! fallocate -l "$SWAP_SIZE" "$SWAPFILE.deploy-new"; then
+      rm -f "$SWAPFILE.deploy-new"
+      fail "$name: could not create a $SWAP_SIZE $SWAPFILE"
+    fi
     mkswap "$SWAPFILE.deploy-new" >/dev/null
     mv "$SWAPFILE.deploy-new" "$SWAPFILE"
   fi
@@ -338,10 +342,7 @@ if [ -n "$SECRETS_DIR" ]; then
   validate_secrets
 fi
 
-swap_file
-gateway_path
-gateway_unit_loaded
-
+# The secrets go first, so a step that fails can't keep them from the box.
 if [ -n "$SECRETS_DIR" ]; then
   agent_env
   install_secret "auto-respawn wallet" auto-respawn-wallet.json "$OPENCLAW/auto-respawn/wallets/0xautonomys.json"
@@ -349,6 +350,10 @@ if [ -n "$SECRETS_DIR" ]; then
 else
   report skipped "secrets: no SECRETS_DIR, so .env, the wallet and the OAuth client were not compared"
 fi
+
+swap_file
+gateway_path
+gateway_unit_loaded
 
 if $check && $drift; then
   exit 1
