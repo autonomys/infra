@@ -62,12 +62,13 @@ Create a workspace named `0xautonomys` in the `subspace-sre` org. Set execution 
 
 ### 2. Configure Secrets
 
-Create `user.auto.tfvars` with your AWS credentials and the SSH key's public key:
+Create `user.auto.tfvars` with your AWS credentials and the SSH key's name in your agent:
 
 ```bash
 cp user.auto.tfvars.example user.auto.tfvars
 # Edit user.auto.tfvars with your AWS access key and secret key, and set
-# ssh_agent_identity to the output of: ssh-keygen -y -f ~/.ssh/0xautonomys.pem
+# ssh_agent_identity to the key's comment as `ssh-add -l` shows it, or to the
+# absolute path of its key file
 ```
 
 The box's ECDSA host key (`host_key`) is the same for everyone, so it is kept in Infisical as `common.auto.tfvars` and fetched with the secrets. Terraform checks it before it sends `deploy.sh` or the secrets, so a server answering in the box's place gets none of them. It isn't committed, since scanners index SSH host keys. A replaced box has new host keys, so its first deploy fails the check: take the new ECDSA key from the instance's console output, where cloud-init prints it between the `SSH HOST KEY KEYS` markers, put it in `common.auto.tfvars`, and plan and apply again. The apply stores it back in Infisical.
@@ -81,6 +82,8 @@ The box's ECDSA host key (`host_key`) is the same for everyone, so it is kept in
 ```
 
 `init` fetches the box's secrets from Infisical into this directory, where they are gitignored, and `apply` stores them back. Run `deploy.sh --check` (below) before an apply that will run the script.
+
+`plan` doesn't fetch. If it replaces `null_resource.deploy` because `secrets_hash` changed and you haven't edited a secret, your copies are older than Infisical's and applying would put the old ones back. Run `fetch-secrets` and plan again.
 
 ## Deploying
 

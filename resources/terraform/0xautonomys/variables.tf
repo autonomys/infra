@@ -65,7 +65,7 @@ variable "ssh_user" {
 }
 
 variable "ssh_agent_identity" {
-  description = "AWS SSH key's public key that is loaded into SSH-Agent"
+  description = "Agent key Terraform offers first: its comment as `ssh-add -l` shows it, or the absolute path of its key file. The public key text itself matches nothing."
   type        = string
 }
 
