@@ -30,7 +30,7 @@ resource "aws_instance" "chain_indexer_node" {
     aws_internet_gateway.gw
   ]
 
-  lifecycle { ignore_changes = [ami] }
+  lifecycle { ignore_changes = [ami, key_name] }
 }
 
 resource "null_resource" "setup_chain_indexer_node" {
