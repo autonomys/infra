@@ -196,6 +196,18 @@ EOF
   store_files "${edited[@]}"
 }
 
+# download infisical's secret files to the given directory
+function download_secrets() {
+  docker run -q --pull always --rm \
+    -v "$1:/data" \
+    ghcr.io/autonomys/infra/node-utils:latest \
+    infisical-fetch \
+      --client-id "$INFISICAL_CLIENT_ID" \
+      --client-secret "$INFISICAL_CLIENT_SECRET" \
+      --project-id "$INFISICAL_INFRA_PROJECT_ID" \
+      --path "/$PROJECT" 2>&1
+}
+
 # fetch secrets from infisical
 # The fetch goes to a staging directory because only files infisical returned may
 # be recorded: a local file it does not have yet must still count as new.
@@ -209,14 +221,7 @@ function fetch_secrets() (
   staging=$(mktemp -d "$SYNC_RECORD.XXXXXX") || return 1
   trap 'rm -rf "$staging"' EXIT
 
-  docker run -q --pull always --rm \
-    -v "$staging:/data" \
-    ghcr.io/autonomys/infra/node-utils:latest \
-    infisical-fetch \
-      --client-id "$INFISICAL_CLIENT_ID" \
-      --client-secret "$INFISICAL_CLIENT_SECRET" \
-      --project-id "$INFISICAL_INFRA_PROJECT_ID" \
-      --path "/$PROJECT" 2>&1 || return 1
+  download_secrets "$staging" || return 1
 
   load_sync_record
   shopt -s dotglob nullglob
@@ -226,6 +231,81 @@ function fetch_secrets() (
     SYNCED_HASHES["$(basename "$fetched")"]=$hash
   done
   save_sync_record
+)
+
+# compare the local secret files with infisical's, without changing either
+# Fails if a plan would use a secret that has since changed in infisical.
+# Otherwise prints what to know about the secrets the plan uses.
+function check_secrets() (
+  files="${VALID_PROJECTS[$PROJECT]}"
+  if [[ -z "$files" ]]; then
+    return 0
+  fi
+
+  staging=$(mktemp -d "$SYNC_RECORD.XXXXXX") || return 1
+  trap 'rm -rf "$staging"' EXIT
+
+  if ! output=$(download_secrets "$staging"); then
+    echo "$output" >&2
+    echo "WARNING: secrets for project $PROJECT could not be compared with Infisical, so this plan may use outdated ones."
+    return 0
+  fi
+
+  has_record=true
+  load_sync_record || has_record=false
+  outdated=() conflicting=() edited=() unknown=() not_in_infisical=()
+  IFS=',' read -ra file_list <<< "$files"
+  for f in "${file_list[@]}"; do
+    local_file="$RESOURCES_PATH/$PROJECT/$f"
+    if [[ ! -f "$staging/$f" ]]; then
+      [[ -f "$local_file" ]] && not_in_infisical+=("$f")
+      continue
+    fi
+    if [[ ! -f "$local_file" ]]; then
+      outdated+=("$f")
+      continue
+    fi
+    local_hash=$(hash_file "$local_file") || return 1
+    remote_hash=$(hash_file "$staging/$f") || return 1
+    if [[ "$local_hash" == "$remote_hash" ]]; then
+      SYNCED_HASHES["$f"]=$local_hash
+    elif [[ "$has_record" == false ]]; then
+      unknown+=("$f")
+    elif [[ "$local_hash" == "${SYNCED_HASHES[$f]}" ]]; then
+      outdated+=("$f")
+    elif [[ "$remote_hash" == "${SYNCED_HASHES[$f]}" ]]; then
+      edited+=("$f")
+    else
+      conflicting+=("$f")
+    fi
+  done
+
+  if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 ]]; then
+    possible_edits=("${edited[@]}" "${conflicting[@]}" "${unknown[@]}")
+    {
+      echo "ERROR: not planning, because secrets for project $PROJECT are out of date."
+      [[ ${#outdated[@]} -gt 0 ]] && echo "Changed in Infisical since the last fetch, or missing here: ${outdated[*]}"
+      [[ ${#conflicting[@]} -gt 0 ]] && echo "Changed both here and in Infisical: ${conflicting[*]}"
+      echo "Run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then plan again."
+      [[ ${#possible_edits[@]} -gt 0 ]] && echo "The fetch discards any local edits to these, so save them first: ${possible_edits[*]}"
+    } >&2
+    return 1
+  fi
+
+  # With no record yet, a partial one would make apply store the unknown files as new
+  if [[ ${#unknown[@]} -eq 0 ]]; then
+    save_sync_record
+  else
+    echo "WARNING: planned with secrets that differ from Infisical's: ${unknown[*]}"
+    echo "This checkout has no record of its last fetch, so they may be local edits or outdated copies."
+    echo "To plan with Infisical's, run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files."
+  fi
+  if [[ ${#edited[@]} -gt 0 ]]; then
+    echo "Planned with local edits to: ${edited[*]}"
+  fi
+  if [[ ${#not_in_infisical[@]} -gt 0 ]]; then
+    echo "Planned with files that are not in Infisical: ${not_in_infisical[*]}"
+  fi
 )
 
 if [ -z "$PROJECT" ] || [ -z "$ACTION" ]; then
@@ -248,7 +328,13 @@ case "$ACTION" in
     ;;
   plan)
     echo "Planning terraform deployment for project: $PROJECT"
+    secret_notes=$(check_secrets) || exit 1
     terraform -chdir="$RESOURCES_PATH/$PROJECT" plan -out="$RESOURCES_PATH/$PROJECT/$PROJECT.tfplan"
+    plan_status=$?
+    if [[ -n "$secret_notes" ]]; then
+      echo "$secret_notes" >&2
+    fi
+    exit "$plan_status"
     ;;
   apply)
     echo "Applying terraform deployment for project: $PROJECT"

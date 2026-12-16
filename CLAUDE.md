@@ -17,7 +17,7 @@ All project management goes through `resources/terraform/manage.sh` (requires Ba
 ./resources/terraform/manage.sh <project> fetch-secrets   # Fetch secrets from Infisical before working
 ./resources/terraform/manage.sh <project> init            # Initialize terraform (also fetches secrets)
 ./resources/terraform/manage.sh <project> upgrade         # Upgrade providers (also fetches secrets)
-./resources/terraform/manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan
+./resources/terraform/manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan (stops if local secrets are outdated)
 ./resources/terraform/manage.sh <project> apply           # Apply plan (also stores edited secrets back)
 ./resources/terraform/manage.sh <project> destroy         # Destroy resources (also stores edited secrets back)
 ./resources/terraform/manage.sh <project> output          # Show terraform outputs
