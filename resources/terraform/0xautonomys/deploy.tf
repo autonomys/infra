@@ -31,6 +31,10 @@ resource "null_resource" "deploy" {
     agent_identity = var.ssh_agent_identity
     host_key       = var.host_key
     timeout        = "120s"
+
+    # Terraform leaves each remote-exec script world writable before running it,
+    # by default in /tmp, where the agent could rewrite it and get root.
+    script_path = "/home/${var.ssh_user}/terraform_%RAND%.sh"
   }
 
   # A replaced box needs cloud-init to have created the agent user first. The
