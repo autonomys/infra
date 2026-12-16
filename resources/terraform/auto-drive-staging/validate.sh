@@ -76,7 +76,7 @@ RABBITMQ_IMAGE="rabbitmq:3.13.7-management"
 LOKI_URL="https://logging.subspace.network/loki/api/v1/push"
 BACKEND_DIR="$DEPLOY_DIR/auto-drive"
 BACKEND_PROJECT="auto-drive"
-BACKEND_IMAGE="ghcr.io/autonomys/auto-drive-backend:e47e325b@sha256:15b0c2a0f55789b648da28580955c3028643c625f066eb023cb83565f4059e02"
+BACKEND_IMAGE="ghcr.io/autonomys/auto-drive-backend:ff13095c@sha256:de3bb0ac3d192c3f0bfe5cab2ca414bceb6426b2465bf4cf8d409d70dced8fcd"
 HASURA_IMAGE="hasura/graphql-engine:v2.40.0.cli-migrations-v3@sha256:68b16a019e4f6f3136fb09ef26a934c718e3ff74eab76d52244abccb8fd80b55"
 PUBLIC_APP_HOST="public.staging.auto-drive.autonomys.xyz"
 PUBLIC_CERT_NAMES="public.staging.auto-drive.autonomys.xyz s3.staging.auto-drive.autonomys.xyz"
@@ -89,7 +89,7 @@ PRIVATE_SERVICES="hasura=6565 backend-api=3000 backend-worker=3030 backend-publi
 PRIVATE_INGRESS_RANGES="173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22"
 AUTH_DIR="$DEPLOY_DIR/auto-drive-auth"
 AUTH_PROJECT="auto-drive-auth"
-AUTH_IMAGE="ghcr.io/autonomys/auto-drive-auth:4328fb7a@sha256:944f22dc45886fe94a28f84b269505828b7b53216576d3ad5e47e9279a21d7ff"
+AUTH_IMAGE="ghcr.io/autonomys/auto-drive-auth:ff13095c@sha256:9092901c21f2097452ac32a680b40acd28de600fbfc78bebc7fd2eb4a6e0d7cb"
 AUTH_PORT=3040
 SERVICES_MESH_ADDRESS="10.77.0.10"
 FARMER_DIR="$DEPLOY_DIR/subspace-farmer"
@@ -633,7 +633,7 @@ services_checks() {
   echo ""
   echo "[Backends, from here]"
   check "Auth's migrations recorded" \
-    "sudo docker exec $PG psql -X -At -U postgres -d auth -c 'SELECT count(*) FROM auth_migrations'" "13"
+    "sudo docker exec $PG psql -X -At -U postgres -d auth -c 'SELECT count(*) FROM auth_migrations'" "14"
   # the publish worker is the only on-chain publisher: a second consumer, on any
   # host, would hand out the same nonces
   check "Exactly one consumer on the publish queue" \
