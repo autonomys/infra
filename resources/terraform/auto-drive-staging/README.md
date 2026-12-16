@@ -360,9 +360,9 @@ mirrored commit, in the compose file, the nginx configs, the playbook that
 deploys them, and what decides the backend image's settings, layout and
 migrations.
 
-The public host runs what production's public host runs, at the release staging
-was last moved to (see "Moving staging to a release"), so releases can be
-rehearsed here first:
+The public host runs what production's public host runs, at the versions
+production ran when staging was last brought level with it (see "Bringing
+staging level with production"), so upgrades can be rehearsed here first:
 
 | Service                   | Image                                | Port | Published on |
 | ------------------------- | ------------------------------------ | ---- | ------------ |
@@ -1107,24 +1107,33 @@ Push failures show in the Docker daemon's journal as `error sending batch`, whic
   address recreate only the farmer. The ports recreate both and swap the UFW
   rules.
 
-## Moving staging to a release
+## Bringing staging level with production
 
-Staging takes each release from auto-drive's `main` before production does. The
-backend and auth are moved here. The frontend is moved in autonomys/auto-drive,
-where Netlify deploys staging's site from the `staging` branch and production's
-from `production`.
+Staging's versions are pinned and production's move with each release, so
+staging falls behind. The backend and auth are moved here. The frontend is moved
+in autonomys/auto-drive, where Netlify deploys staging's site from the `staging`
+branch and production's from `production`.
 
-1. Take the release's commit, the newest on `main`, and hold merges to `main`
-   until step 4 is done:
+1. Find what production runs:
 
-   ```bash
-   gh api repos/autonomys/auto-drive/commits/main --jq .sha
-   ```
+   - The backend runs the `main` commit last merged into auto-drive's
+     `production` branch, which is merged as the backend is deployed:
 
-   A release doesn't deploy nginx or the gateway's apps, so compare those with
-   production:
+     ```bash
+     gh api repos/autonomys/auto-drive/commits/production --jq '.parents[1].sha'
+     ```
 
-   - nginx is installed by hand there. Compare the templates with `sudo nginx -T`
+     Check it against the last "Deploy Auto Drive Backend" run there. Run
+     without an image tag, that deploys `latest`, `main`'s newest build at the
+     time.
+   - Auth's Lambda is updated by hand, so it can trail the backend. Nothing
+     records its commit, so take the newest on `main` from before its last update:
+
+     ```bash
+     aws lambda get-function-configuration --function-name auto-drive-auth-v2 \
+       --region us-east-2 --query LastModified --output text
+     ```
+   - nginx is installed by hand too. Compare the templates with `sudo nginx -T`
      on production's hosts, not with auto-drive's `nginx/`, which can be ahead.
    - The gateway's apps are deployed by auto-files-gateway's own workflow.
      Compare image digests on its host. Staging's can be ahead; leave them if so.
@@ -1135,16 +1144,19 @@ from `production`.
    changes the farmers' images, apply that separately: it restarts their nodes,
    which has stalled Chronos before.
 
-3. Open the frontend's PR:
+3. Open the frontend's PR, from a copy of `production`. auto-drive deletes a
+   PR's branch once it merges, so a PR from `production` itself could delete
+   `production`. The copy also keeps a later release out of the PR:
 
    ```bash
-   gh pr create --repo autonomys/auto-drive --base staging --head main \
-     --title "Sync Staging with Main" \
+   gh api repos/autonomys/auto-drive/git/refs \
+     -f ref=refs/heads/chore/sync-staging-with-production \
+     -f sha="$(gh api repos/autonomys/auto-drive/commits/production --jq .sha)"
+   gh pr create --repo autonomys/auto-drive --base staging \
+     --head chore/sync-staging-with-production \
+     --title "Sync Staging with Production" \
      --body "Approve, but leave the merge until staging's apply has finished."
    ```
-
-   It follows `main`, so anything merged there before this PR is would put the
-   frontend ahead of the images pinned here.
 
 4. Once it is approved, apply, and merge it as soon as the apply finishes, since
    the frontend and auth can depend on each other's version:
@@ -1154,8 +1166,6 @@ from `production`.
 
 5. Run `validate.sh` for `public`, `private` and `services`. Once Netlify has
    rebuilt the site, sign in with a wallet, which `validate.sh` doesn't cover.
-
-6. Once the release has been tested here, release the same commit to production.
 
 ## Rules for these hosts
 

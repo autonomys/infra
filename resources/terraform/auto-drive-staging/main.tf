@@ -136,7 +136,7 @@ locals {
   # over the live host, for an installer.sh change say, keeps it
   services_database_id = sha1(lookup(var.mesh_public_keys, "services", ""))
 
-  # the latest release, which is rehearsed here before production takes it; the
+  # what production ran on 2026-12-16, so upgrades are rehearsed here first; the
   # backend tag is the commit the module's compose file mirrors
   backend_images = {
     backend = "ghcr.io/autonomys/auto-drive-backend:ff13095c@sha256:de3bb0ac3d192c3f0bfe5cab2ca414bceb6426b2465bf4cf8d409d70dced8fcd"
@@ -353,8 +353,9 @@ module "auth" {
     staging_dir  = module.private.staging_dir
   }
 
-  # The same release as the backend. Production's Lambda is updated by hand,
-  # apart from the backend deploys.
+  # The commit production's auth Lambda was built from on 2026-12-16. The Lambda
+  # is updated by hand, apart from the backend deploys, so this can trail the
+  # backend's tag.
   image = "ghcr.io/autonomys/auto-drive-auth:ff13095c@sha256:9092901c21f2097452ac32a680b40acd28de600fbfc78bebc7fd2eb4a6e0d7cb"
   port  = local.auth_port
 
