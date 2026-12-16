@@ -242,8 +242,8 @@ function fetch_secrets() (
 )
 
 # compare the local secret files with infisical's, without changing either
-# Fails if a plan would use a secret that has since changed in infisical.
-# Otherwise prints what to know about the secrets the plan uses.
+# Fails if terraform would use a secret that has since changed in infisical.
+# Otherwise prints what to know about the secrets it uses.
 function check_secrets() (
   files="${VALID_PROJECTS[$PROJECT]}"
   if [[ -z "$files" ]]; then
@@ -255,10 +255,14 @@ function check_secrets() (
 
   if ! output=$(download_secrets "$staging"); then
     echo "$output" >&2
-    echo "WARNING: secrets for project $PROJECT could not be compared with Infisical, so this plan may use outdated ones."
+    echo "WARNING: secrets for project $PROJECT could not be compared with Infisical, so this $ACTION may use outdated ones."
     return 0
   fi
 
+  next_step=$ACTION
+  if [[ "$ACTION" == apply ]]; then
+    next_step=plan
+  fi
   has_record=true
   SYNCED_HASHES=()
   load_sync_record || has_record=false
@@ -299,11 +303,11 @@ function check_secrets() (
   if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 || ${#removed[@]} -gt 0 ]]; then
     possible_edits=("${edited[@]}" "${conflicting[@]}" "${unknown[@]}")
     {
-      echo "ERROR: not planning, because secrets for project $PROJECT are out of date."
+      echo "ERROR: cannot $ACTION, because secrets for project $PROJECT are out of date."
       [[ ${#outdated[@]} -gt 0 ]] && echo "Changed in Infisical since the last fetch, or missing here: ${outdated[*]}"
       [[ ${#conflicting[@]} -gt 0 ]] && echo "Changed both here and in Infisical: ${conflicting[*]}"
       if [[ ${#outdated[@]} -gt 0 || ${#conflicting[@]} -gt 0 ]]; then
-        echo "Run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then plan again."
+        echo "Run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then $next_step again."
         [[ ${#possible_edits[@]} -gt 0 ]] && echo "The fetch discards any local edits to these, so save them first: ${possible_edits[*]}"
       fi
       if [[ ${#removed[@]} -gt 0 ]]; then
@@ -318,15 +322,15 @@ function check_secrets() (
   if [[ ${#unknown[@]} -eq 0 ]]; then
     save_sync_record || return 1
   else
-    echo "WARNING: planned with secrets that differ from Infisical's: ${unknown[*]}"
+    echo "WARNING: using secrets that differ from Infisical's: ${unknown[*]}"
     echo "This checkout has no record of its last fetch, so they may be local edits or outdated copies."
-    echo "To plan with Infisical's, run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files."
+    echo "To use Infisical's, run '$SCRIPT_NAME $PROJECT fetch-secrets', which replaces the local files, then $next_step again."
   fi
   if [[ ${#edited[@]} -gt 0 ]]; then
-    echo "Planned with local edits to: ${edited[*]}"
+    echo "Using local edits to: ${edited[*]}"
   fi
   if [[ ${#not_in_infisical[@]} -gt 0 ]]; then
-    echo "Planned with files that are not in Infisical: ${not_in_infisical[*]}"
+    echo "Using files that are not in Infisical: ${not_in_infisical[*]}"
   fi
 )
 
@@ -417,7 +421,15 @@ case "$ACTION" in
   apply)
     echo "Applying terraform deployment for project: $PROJECT"
     check_plan || exit 1
-    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$PLAN_FILE" || exit
+    secret_notes=$(check_secrets) || exit 1
+    terraform -chdir="$RESOURCES_PATH/$PROJECT" apply "$PLAN_FILE"
+    apply_status=$?
+    if [[ -n "$secret_notes" ]]; then
+      echo "$secret_notes" >&2
+    fi
+    if [[ "$apply_status" -ne 0 ]]; then
+      exit "$apply_status"
+    fi
     changed=$(secrets_changed_since_plan) || exit 1
     if [[ -n "$changed" ]]; then
       echo "ERROR: applied, but secrets were NOT stored to Infisical, because these changed during the apply: $changed" >&2
@@ -433,6 +445,7 @@ case "$ACTION" in
     ;;
   destroy)
     echo "Destroying terraform deployment for project: $PROJECT"
+    check_secrets >&2 || exit 1
     terraform -chdir="$RESOURCES_PATH/$PROJECT" destroy && \
     store_edited_secrets
     ;;
