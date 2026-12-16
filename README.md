@@ -90,10 +90,10 @@ All project management goes through `resources/terraform/manage.sh`:
 ./manage.sh <project> init            # Initialize Terraform (also fetches secrets)
 ./manage.sh <project> upgrade         # Upgrade providers (also fetches secrets)
 ./manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan
-./manage.sh <project> apply           # Apply plan (also stores secrets back)
-./manage.sh <project> destroy         # Destroy resources
+./manage.sh <project> apply           # Apply plan (also stores edited secrets back)
+./manage.sh <project> destroy         # Destroy resources (also stores edited secrets back)
 ./manage.sh <project> output          # Show Terraform outputs
-./manage.sh <project> store-secrets   # Store secrets to Infisical
+./manage.sh <project> store-secrets   # Store every secret file to Infisical, edited or not
 ```
 
 ## Secrets Management
@@ -101,6 +101,20 @@ All project management goes through `resources/terraform/manage.sh`:
 Secrets are managed through [Infisical](https://infisical.com/) via a Docker container (`ghcr.io/autonomys/infra/node-utils`).
 
 **Never commit** `.tfvars`, `config.toml`, or `proxied.json` files — they are gitignored and stored in Infisical.
+
+`manage.sh` records a hash of each secret file it fetches or stores in the project's gitignored `.synced-secrets`.
+
+After `apply` or `destroy`, the local files are compared with the record only:
+
+| Local file | Stored |
+|------------|--------|
+| Unchanged since the last fetch or store | No, so a secret rotated in Infisical is not overwritten by an outdated copy |
+| Edited, or new | Yes, even if it changed in Infisical since the last fetch |
+| Any, when the checkout has no record yet | No, with a warning. Run `fetch-secrets` to take Infisical's copies, or `store-secrets` to keep local edits |
+
+A checkout gets its record from `fetch-secrets`, `init`, `upgrade` or `store-secrets`.
+
+`store-secrets` always stores every file of the project, so run `fetch-secrets` before editing one.
 
 ## Providers
 
