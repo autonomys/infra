@@ -87,14 +87,6 @@ if [ "$(dpkg-query -W -f='${Status}\n' "${packages[@]}" 2>/dev/null | grep -c 'i
   DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
 fi
 
-if [ ! -s /etc/nginx/ssl/dhparam.pem ]; then
-  echo "==> Generating /etc/nginx/ssl/dhparam.pem"
-  install -d -m 0755 /etc/nginx/ssl
-  openssl dhparam -out /etc/nginx/ssl/dhparam.pem.new 2048 2>/dev/null
-  chmod 0644 /etc/nginx/ssl/dhparam.pem.new
-  mv /etc/nginx/ssl/dhparam.pem.new /etc/nginx/ssl/dhparam.pem
-fi
-
 # Installs nginx.conf and the given site, and reloads nginx only if they pass
 # `nginx -t`. Otherwise the files they replaced go back, so a rejected config
 # never waits on disk for the next restart. With --check it stops after the

@@ -392,18 +392,23 @@ false` copies the metadata only, which is the change in autonomys/auto-drive#946
 
 Host nginx serves the site, with `nginx.conf` and the server blocks after
 production's `nginx/nginx.conf` and `nginx/backend.mainnet.public.conf` as they
-were at 99e753be. Production installs those files by hand, not in its deploys,
-and on 2026-12-09 its `/api` still sent 99e753be's CORS headers, so upstream's
-later CORS and security header changes (137a57c5 and autonomys/auto-drive#1008)
-are left out here too, although the compose file mirrors a later commit. The one
-later change taken is autonomys/auto-drive#1041, which keeps `/api` paths
-encoded:
+were at 99e753be, with two later changes: autonomys/auto-drive#1041, which keeps
+`/api` paths encoded, and the CORS headers of 02ab3410 and 137a57c5, which let a
+browser on another site send `X-Customer-Reference` and, to the private backend,
+`PATCH`. Production installs those files by hand, not in its deploys, and on
+2026-12-16 its `/api` still sent 99e753be's CORS headers, so a partner's browser
+app can work here and be refused there. Upstream's security headers
+(autonomys/auto-drive#1008) are still left out:
 
 | Name                                      | Cloudflare  | Serves                                           |
 | ----------------------------------------- | ----------- | ------------------------------------------------ |
 | `public.staging.auto-drive.autonomys.xyz` | proxied     | `/api`, `/hasura`, `/s3`, `/file`, `/folder`     |
 | `s3.staging.auto-drive.autonomys.xyz`     | not proxied | the S3 API at its root                           |
 | `gateway.staging.autonomys.xyz`           | proxied     | the same routes as the app name (below)          |
+
+As in production, each HTTPS server takes its ciphers and session settings from
+certbot's `/etc/letsencrypt/options-ssl-nginx.conf`, which certbot's nginx
+authenticator writes when it issues the certificate (below).
 
 The gateway alias is a CNAME to the app name, as production's
 `gateway.autonomys.xyz` is. Cloudflare's Full mode reaches the origin over
