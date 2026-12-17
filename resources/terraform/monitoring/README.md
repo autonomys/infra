@@ -416,9 +416,8 @@ The bootstrap fetches Cloudflare's ranges each time it runs. To re-run it, and
 the stack deploy after it:
 
 ```bash
-terraform -chdir=resources/terraform/monitoring plan \
-  -replace=module.monitoring.null_resource.setup_monitoring_host \
-  -out=monitoring.tfplan
+./resources/terraform/manage.sh monitoring plan \
+  -replace=module.monitoring.null_resource.setup_monitoring_host
 ./resources/terraform/manage.sh monitoring apply
 ```
 

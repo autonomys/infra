@@ -89,18 +89,52 @@ All project management goes through `resources/terraform/manage.sh`:
 ./manage.sh <project> fetch-secrets   # Fetch secrets from Infisical
 ./manage.sh <project> init            # Initialize Terraform (also fetches secrets)
 ./manage.sh <project> upgrade         # Upgrade providers (also fetches secrets)
-./manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan
-./manage.sh <project> apply           # Apply plan (also stores secrets back)
-./manage.sh <project> destroy         # Destroy resources
+./manage.sh <project> plan            # Generate plan file at <project>/<project>.tfplan (stops if local secrets are outdated)
+./manage.sh <project> apply           # Apply the plan made by `plan`, if its secrets are still current (also stores edited secrets back)
+./manage.sh <project> destroy         # Destroy resources (stops if local secrets are outdated; also stores edited secrets back)
 ./manage.sh <project> output          # Show Terraform outputs
-./manage.sh <project> store-secrets   # Store secrets to Infisical
+./manage.sh <project> store-secrets   # Store every secret file to Infisical, edited or not
 ```
+
+`plan` passes any further options to terraform, for example `./manage.sh <project> plan -target=<address>`. `apply` refuses a plan made by running terraform directly.
 
 ## Secrets Management
 
 Secrets are managed through [Infisical](https://infisical.com/) via a Docker container (`ghcr.io/autonomys/infra/node-utils`).
 
 **Never commit** `.tfvars`, `config.toml`, or `proxied.json` files — they are gitignored and stored in Infisical.
+
+`manage.sh` records a hash of each secret file it fetches or stores in the project's gitignored `.synced-secrets`.
+
+Before terraform runs, `plan`, `apply` and `destroy` compare the local files with Infisical's and with that record, without replacing the local ones:
+
+| Local file | Result |
+|------------|--------|
+| Same as Infisical's | Continues |
+| Outdated: changed in Infisical since the last fetch, or missing locally | Stops. Run `fetch-secrets`, then plan again |
+| Edited, or not in Infisical yet | Continues and names the file |
+| Changed both locally and in Infisical | Stops. Save the edit, run `fetch-secrets`, make the edit again and plan |
+| Removed from Infisical since the last fetch or store | Stops. Delete the local copy, or run `store-secrets` to put it back, then plan again |
+| Different from Infisical's, when the checkout has no record yet | Continues with a warning, as it may be an edit or an outdated copy |
+
+If Infisical cannot be reached, they continue with a warning.
+
+`plan` removes the previous plan first, and records the new one with a hash of each secret file in the gitignored `.planned-secrets`. `apply` refuses a plan without that record, or one whose secret files have changed since, so it only deploys and stores the secrets that were planned.
+
+After `apply` or `destroy`, the local files are compared with `.synced-secrets` only:
+
+| Local file | Stored |
+|------------|--------|
+| Unchanged since the last fetch or store | No, so a secret rotated in Infisical is not overwritten by an outdated copy |
+| Edited, or new | Yes |
+| Edited while `apply` was running | No, with an error. Plan and apply again |
+| Any, when the checkout has no record yet | No, with a warning. Run `fetch-secrets` to take Infisical's copies, or `store-secrets` to keep local edits |
+
+A checkout gets its record from `fetch-secrets`, `init`, `upgrade` or `store-secrets`, or from a `plan`, `apply` or `destroy` that finds nothing different from Infisical.
+
+`store-secrets` always stores every file of the project, so run `fetch-secrets` before editing one.
+
+A secret rotated in Infisical while terraform is running is not noticed until the next `plan`. If the same file was edited locally, the edit overwrites the rotation.
 
 ## Providers
 
