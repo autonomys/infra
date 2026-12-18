@@ -563,20 +563,34 @@ sign-ins are accepted only from staging's own site,
 
 ### Who can use staging
 
-Onboarding is for staff. Auth onboards anyone who presents a valid provider
-token, and onboarding is what gives a user an organization, API keys and an
-upload allowance. So nginx refuses the onboarding route
-(`public_onboarding = false`), and it answers only on auth's own port, which
-needs SSH access to the host. With `GITHUB_TOKEN` holding a GitHub token of
-yours:
+Onboarding is for staff. Auth onboards anyone who can sign in, and onboarding is
+what gives a user an organization, API keys and an upload allowance. So nginx
+refuses the onboarding route (`public_onboarding = false`), and it answers only
+on auth's own port, which needs SSH access to the host.
+
+To onboard someone, have them sign in with Google or a wallet at
+`https://explorer.staging.ai3.storage`, then open
+`https://explorer.staging.ai3.storage/api/auth/session` in the same browser. Its
+`accessToken` signs requests in as them for up to an hour, so treat it like a
+password. Read it into `SESSION_TOKEN`, which keeps it out of the shell's
+history:
+
+```bash
+read -rs SESSION_TOKEN
+```
+
+Then onboard them:
 
 ```bash
 ssh -f -o ExitOnForwardFailure=yes -L 127.0.0.1:3040:127.0.0.1:3040 \
   auto-drive-staging-private sleep 10 &&
 curl -X POST http://127.0.0.1:3040/users/@me/onboard \
-  -H "Authorization: Bearer ${GITHUB_TOKEN:?set GITHUB_TOKEN to a GitHub token of yours}" \
-  -H "X-Auth-Provider: github"
+  -H "Authorization: Bearer ${SESSION_TOKEN:?set SESSION_TOKEN to their accessToken}" \
+  -H "X-Auth-Provider: custom-jwt"
 ```
+
+The answer has `"onboarded":true`. They then sign out and in again, since the
+session they had was issued without an organization.
 
 If something else holds local port 3040, `ssh` stops and the token is never
 sent. The tunnel closes by itself once the request is done.
