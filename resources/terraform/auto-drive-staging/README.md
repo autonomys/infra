@@ -392,17 +392,19 @@ false` copies the metadata only, which is the change in autonomys/auto-drive#946
 
 Host nginx serves the site, with `nginx.conf` and the server blocks after
 production's `nginx/nginx.conf` and `nginx/backend.mainnet.public.conf` as they
-were at 99e753be, with two later changes: autonomys/auto-drive#1041, which keeps
-`/api` paths encoded, and the CORS headers of 02ab3410 and 137a57c5, which let a
-browser on another site send `X-Customer-Reference` and, to the private backend,
-`PATCH`. Production installs those files by hand, not in its deploys, and on
-2026-12-16 its `/api` still sent 99e753be's CORS headers, so a partner's browser
-app can work here and be refused there. Upstream's security headers
-(autonomys/auto-drive#1008) are still left out:
+were at 99e753be, with three later changes. autonomys/auto-drive#1041 keeps
+`/api` paths encoded. The CORS headers of 02ab3410 and 137a57c5 let a browser on
+another site send `X-Customer-Reference` and, to the private backend, `PATCH`.
+autonomys/auto-drive#1068 leaves the S3 API to the S3 name: `/s3` and `/api/s3`
+on the app name answer 410 with an S3 error that names it. Production
+installs those files by hand, not in its deploys, and on 2026-12-16 its `/api`
+still sent 99e753be's CORS headers, so a partner's browser app can work here and
+be refused there. Upstream's security headers (autonomys/auto-drive#1008) are
+still left out:
 
 | Name                                      | Cloudflare  | Serves                                           |
 | ----------------------------------------- | ----------- | ------------------------------------------------ |
-| `public.staging.auto-drive.autonomys.xyz` | proxied     | `/api`, `/hasura`, `/s3`, `/file`, `/folder`     |
+| `public.staging.auto-drive.autonomys.xyz` | proxied     | `/api`, `/hasura`, `/file`, `/folder`            |
 | `s3.staging.auto-drive.autonomys.xyz`     | not proxied | the S3 API at its root                           |
 | `gateway.staging.autonomys.xyz`           | proxied     | the same routes as the app name (below)          |
 
