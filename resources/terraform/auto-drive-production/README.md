@@ -33,7 +33,8 @@ If any step fails, or the connection drops, the previous configuration goes back
 Besides its names, production's site differs from staging's in four inputs. The
 S3 server also listens on the address behind the S3 name's own EIP, which serves
 nothing else. `encoded_api_paths`, `partner_cors` and `s3_host_only` are off, as
-in the hand-installed configuration.
+in the hand-installed configuration. Those three are temporary: each goes once
+production has it on too.
 
 ### Going back
 

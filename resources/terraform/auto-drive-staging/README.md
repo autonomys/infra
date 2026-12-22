@@ -1104,7 +1104,8 @@ Push failures show in the Docker daemon's journal as `error sending batch`, whic
   (`main` if unset), and bring the compose file up to date with it. Upstream's
   `nginx/` changes go to `modules/auto-drive-nginx`, which production's backends
   share. Put each behind an input that `auto-drive-production/nginx.tf` has off, as
-  `partner_cors` is, or production's next apply takes it there too:
+  `partner_cors` is, or production's next apply takes it there too. Once
+  production has it on, remove the input. To list the changes:
 
   ```bash
   ./modules/auto-drive-backend-host/upstream-diff.sh "$NEW_COMMIT"

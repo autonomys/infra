@@ -12,11 +12,14 @@ locals {
     hasura_port = 6565
   }
 
-  # the configuration that was installed by hand
+  # The configuration that was installed by hand. Temporary: once the first apply
+  # has moved it aside, remove this and the module's deploy.retire.
   hand_installed_nginx = ["/etc/nginx/backend.conf", "/etc/nginx/hasura.conf"]
 
-  # off, as in the hand-installed configuration, until each is turned on in an
-  # apply of its own. Staging has them all. s3_host_only needs encoded_api_paths.
+  # Temporary: off, as in the hand-installed configuration, until each is turned
+  # on in an apply of its own. Staging has them all. s3_host_only needs
+  # encoded_api_paths. Once one is on here, remove the input from the module, so
+  # staging and production can no longer differ by it.
   encoded_api_paths = false
   partner_cors      = false
   s3_host_only      = false
