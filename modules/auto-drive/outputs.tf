@@ -65,6 +65,11 @@ output "ec2_backend_public_ips" {
   value       = module.ec2_backend[*].public_ip
 }
 
+output "ec2_backend_public_ips_by_name" {
+  description = "The public IPs of the auto-drive backend instances, keyed by name"
+  value       = zipmap(local.backend_names, module.ec2_backend[*].public_ip)
+}
+
 output "ec2_backend_availability_zones" {
   description = "The availability zones of the auto-drive backend instances"
   value       = module.ec2_backend[*].availability_zone
