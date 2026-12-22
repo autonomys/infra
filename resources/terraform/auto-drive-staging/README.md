@@ -356,9 +356,9 @@ the gateway. Every file in `compose/` and the `.env` land in
 `~/deploy/auto-drive/`, so `docker compose` run there sees what the deploy does.
 
 `upstream-diff.sh` in the module shows what has changed upstream since the
-mirrored commit, in the compose file, the nginx configs, the playbook that
-deploys them, and what decides the backend image's settings, layout and
-migrations.
+mirrored commit, in the compose file, the nginx configs `modules/auto-drive-nginx`
+took over, the playbook that deploys them, and what decides the backend image's
+settings, layout and migrations.
 
 The public host runs what production's public host runs, at the versions
 production ran when staging was last brought level with it (see "Bringing
@@ -390,23 +390,26 @@ false` copies the metadata only, which is the change in autonomys/auto-drive#946
 
 ### nginx and certificates
 
-Host nginx serves the site, with `nginx.conf` and the server blocks after
-production's `nginx/nginx.conf` and `nginx/backend.mainnet.public.conf` as they
-were at 99e753be, with three later changes. autonomys/auto-drive#1041 keeps
-`/api` paths encoded. The CORS headers of 02ab3410 and 137a57c5 let a browser on
-another site send `X-Customer-Reference` and, to the private backend, `PATCH`.
-autonomys/auto-drive#1068 leaves the S3 API to the S3 name: `/s3` and `/api/s3`
-on the app name answer 410 with an S3 error that names it. Production
-installs those files by hand, not in its deploys, and on 2026-12-16 its `/api`
-still sent 99e753be's CORS headers, so a partner's browser app can work here and
-be refused there. Upstream's security headers (autonomys/auto-drive#1008) are
-still left out:
+Host nginx serves the site, with `nginx.conf` and the server blocks rendered by
+`modules/auto-drive-nginx`, which production's backends are installed from too:
 
 | Name                                      | Cloudflare  | Serves                                           |
 | ----------------------------------------- | ----------- | ------------------------------------------------ |
 | `public.staging.auto-drive.autonomys.xyz` | proxied     | `/api`, `/hasura`, `/file`, `/folder`            |
 | `s3.staging.auto-drive.autonomys.xyz`     | not proxied | the S3 API at its root                           |
 | `gateway.staging.autonomys.xyz`           | proxied     | the same routes as the app name (below)          |
+
+The templates follow upstream's `nginx/` directory as it was at 99e753be, with
+three later changes, each switched off in production by the input named:
+
+- `encoded_api_paths`: autonomys/auto-drive#1041 keeps `/api` paths encoded.
+- `partner_cors`: the CORS headers of 02ab3410 and 137a57c5 let a browser on
+  another site send `X-Customer-Reference` and, to the private backend, `PATCH`. So
+  a partner's browser app can work here and be refused there.
+- `s3_host_only`: autonomys/auto-drive#1068 leaves the S3 API to the S3 name. `/s3`
+  and `/api/s3` on the app name answer 410 with an S3 error that names it.
+
+Upstream's security headers (autonomys/auto-drive#1008) are still left out.
 
 As in production, each HTTPS server takes its ciphers and session settings from
 certbot's `/etc/letsencrypt/options-ssl-nginx.conf`, which certbot's nginx
@@ -518,7 +521,8 @@ internet, never holds them.
 
 ### nginx, certificate and firewall
 
-The site is after production's `nginx/backend.mainnet.private.conf`:
+The site is the private template from `modules/auto-drive-nginx`, which
+production's private backend is installed from too:
 
 | Name                                    | Cloudflare | Serves                          |
 | --------------------------------------- | ---------- | ------------------------------- |
@@ -1097,8 +1101,10 @@ Push failures show in the Docker daemon's journal as `error sending batch`, whic
   and each farmer's with its host's.
 - To move the backend to a new image, first list what changed upstream since
   the commit the compose file mirrors, up to the new commit in `NEW_COMMIT`
-  (`main` if unset), and bring the compose file and the module's nginx
-  templates up to date with it:
+  (`main` if unset), and bring the compose file up to date with it. Upstream's
+  `nginx/` changes go to `modules/auto-drive-nginx`, which production's backends
+  share. Put each behind an input that `auto-drive-production/nginx.tf` has off, as
+  `partner_cors` is, or production's next apply takes it there too:
 
   ```bash
   ./modules/auto-drive-backend-host/upstream-diff.sh "$NEW_COMMIT"
@@ -1154,8 +1160,9 @@ branch and production's from `production`.
      aws lambda get-function-configuration --function-name auto-drive-auth-v2 \
        --region us-east-2 --query LastModified --output text
      ```
-   - nginx is installed by hand too. Compare the templates with `sudo nginx -T`
-     on production's hosts, not with auto-drive's `nginx/`, which can be ahead.
+   - nginx's configuration comes from `modules/auto-drive-nginx` in both, so there
+     is nothing to move. `auto-drive-production/nginx.tf` has what production is
+     still without switched off.
    - The gateway's apps are deployed by auto-files-gateway's own workflow.
      Compare image digests on its host. Staging's can be ahead; leave them if so.
 

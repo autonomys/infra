@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Shows what has changed in autonomys/auto-drive since the commit the backend
 # role's compose file mirrors, in the files the role follows: the compose file
-# and nginx configs it copies, the playbook that deploys them, and what decides
-# the backend image's settings, layout and migrations. Reads only.
+# it copies, the nginx configs modules/auto-drive-nginx took over, the playbook
+# that deploys them, and what decides the backend image's settings, layout and
+# migrations. Reads only.
 # Usage: ./upstream-diff.sh [upstream branch, tag or commit; default main]
 # Exits 1 when something has changed, like diff.
 set -euo pipefail

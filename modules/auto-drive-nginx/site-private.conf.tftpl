@@ -1,6 +1,6 @@
-# Rendered by Terraform from modules/auto-drive-backend-host, after
-# nginx/backend.mainnet.private.conf in autonomys/auto-drive, with the hostnames,
-# ports and certificate paths as inputs.
+# Rendered by Terraform from modules/auto-drive-nginx in autonomys/infra, for
+# Auto Drive's private backends, with the hostnames, ports and certificate paths
+# as inputs.
 %{ if !tls ~}
 # Port 80 only, until the certificate exists: certbot's nginx authenticator
 # answers its challenges through these server blocks.
@@ -15,6 +15,7 @@ server {
 }
 %{ else ~}
 
+%{ if encoded_api_paths ~}
 # The request URI as the client sent it, minus the /api prefix. A rewrite would
 # forward nginx's decoded URI instead, where a "%2F" inside a path parameter has
 # become a separator. "/+" keeps clients whose base URL ends in a slash working.
@@ -23,6 +24,7 @@ map $request_uri $api_upstream_uri {
     default $request_uri;
 }
 
+%{ endif ~}
 server {
     root /var/www/html;
     index index.html index.htm index.nginx-debian.html;
@@ -41,28 +43,31 @@ server {
 
     location /api {
         proxy_buffering off;
-        proxy_pass http://${upstream}:${api_port}$api_upstream_uri;
+        proxy_pass http://${upstream}:${api_port}${encoded_api_paths ? "$api_upstream_uri" : ""};
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_http_version 1.1;
 
         add_header 'Access-Control-Allow-Origin' '*' always;
-        add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, PATCH, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version,X-Customer-Reference' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, ${partner_cors ? "PATCH, " : ""}OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version${partner_cors ? ",X-Customer-Reference" : ""}' always;
         add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range' always;
         add_header 'Access-Control-Max-Age' '3600' always;
         add_header 'Access-Control-Allow-Credentials' 'true' always;
 
         if ($request_method = 'OPTIONS') {
             add_header 'Access-Control-Allow-Origin' '*' always;
-            add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, PATCH, DELETE, OPTIONS' always;
-            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version,X-Customer-Reference' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, ${partner_cors ? "PATCH, " : ""}DELETE, OPTIONS' always;
+            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version${partner_cors ? ",X-Customer-Reference" : ""}' always;
             add_header 'Access-Control-Max-Age' 1728000 always;
             add_header 'Content-Type' 'text/plain charset=UTF-8' always;
             add_header 'Content-Length' 0 always;
             return 204;
         }
+%{ if !encoded_api_paths ~}
+        rewrite /api/(.*) /$1 break;
+%{ endif ~}
     }
 
     listen 443 ssl http2;

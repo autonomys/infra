@@ -10,20 +10,22 @@ set -euo pipefail
 : "${DEPLOY_DIR:?DEPLOY_DIR is required}"
 : "${STAGED_DIR:?STAGED_DIR is required}"
 : "${PORT_GUARD:?PORT_GUARD is required}"
-: "${CERT_NAME:?CERT_NAME is required}"
-: "${CERT_DOMAINS:?CERT_DOMAINS is required}"
+: "${NGINX_LIB:?NGINX_LIB is required}"
 : "${LE_EMAIL:?LE_EMAIL is required}"
 : "${LE_STAGING:?LE_STAGING is required}"
 PRIVATE_ADDRESSES="${PRIVATE_ADDRESSES:-}"
 NGINX_FILES=("$STAGED_DIR/nginx.conf" "$STAGED_DIR/site-bootstrap.conf" "$STAGED_DIR/site.conf")
-SITE=/etc/nginx/sites-available/auto-drive
-LIVE="/etc/letsencrypt/live/$CERT_NAME"
+# the package's own site, which only this role's may stand beside
+NGINX_RETIRE=/etc/nginx/sites-enabled/default
+# shellcheck source=../auto-drive-nginx/nginx.sh
+source "$NGINX_LIB"
 
 apt_timers_stopped=false
 cleanup() {
   # the staged .env and workers.env hold the credentials, so they go however this ends
   rm -f "$STAGED_DIR"/*.yml "$STAGED_DIR/.env" "$STAGED_DIR/workers.env" "${NGINX_FILES[@]}"
   if $apt_timers_stopped; then systemctl start apt-daily.timer apt-daily-upgrade.timer; fi
+  undo_nginx
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -87,79 +89,7 @@ if [ "$(dpkg-query -W -f='${Status}\n' "${packages[@]}" 2>/dev/null | grep -c 'i
   DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
 fi
 
-# Installs nginx.conf and the given site, and reloads nginx only if they pass
-# `nginx -t`. Otherwise the files they replaced go back, so a rejected config
-# never waits on disk for the next restart. With --check it stops after the
-# test and puts the files they replaced back either way.
-install_nginx() {
-  local check=false backup
-  if [ "$1" = --check ]; then check=true; shift; fi
-  backup="$(mktemp -d)"
-  cp -a /etc/nginx/nginx.conf "$backup/nginx.conf"
-  if [ -f "$SITE" ]; then cp -a "$SITE" "$backup/site"; fi
-  install -m 0644 "$STAGED_DIR/nginx.conf" /etc/nginx/nginx.conf
-  install -m 0644 "$1" "$SITE"
-  ln -sfn "$SITE" /etc/nginx/sites-enabled/auto-drive
-  local accepted=true
-  nginx -t -q || accepted=false
-  if ! $accepted || $check; then
-    cp -a "$backup/nginx.conf" /etc/nginx/nginx.conf
-    if [ -f "$backup/site" ]; then
-      cp -a "$backup/site" "$SITE"
-    else
-      rm -f "$SITE" /etc/nginx/sites-enabled/auto-drive
-    fi
-  fi
-  rm -rf "$backup"
-  if ! $accepted; then
-    echo "nginx rejected the new configuration; the previous one is back in place" >&2
-    exit 1
-  fi
-  if $check; then return; fi
-  rm -f /etc/nginx/sites-enabled/default
-  systemctl enable -q nginx
-  if systemctl is-active -q nginx; then systemctl reload nginx; else systemctl start nginx; fi
-}
-
-# the certificate's names, sorted, or nothing if there isn't one
-cert_names() {
-  [ -f "$LIVE/cert.pem" ] || return 0
-  openssl x509 -in "$LIVE/cert.pem" -noout -ext subjectAltName \
-    | grep -o 'DNS:[^,]*' | cut -d: -f2 | sort | paste -sd' ' -
-}
-wanted="$(tr ' ' '\n' <<< "$CERT_DOMAINS" | sort | paste -sd' ' -)"
-have="$(cert_names)"
-staging_issued=false
-if [ -f "$LIVE/cert.pem" ] && openssl x509 -in "$LIVE/cert.pem" -noout -issuer | grep -q STAGING; then
-  staging_issued=true
-fi
-
-if [ -n "$have" ] && [ "$have" != "$wanted" ]; then
-  echo "The certificate $CERT_NAME covers '$have', not '$wanted'." >&2
-  echo "Remove it with 'sudo certbot delete --cert-name $CERT_NAME' and apply again to issue one for the new names." >&2
-  exit 1
-fi
-
-need_cert=false
-if [ -z "$have" ]; then
-  need_cert=true
-elif [ "$LE_STAGING" = true ] && ! $staging_issued; then
-  need_cert=true
-elif [ "$LE_STAGING" = false ] && $staging_issued; then
-  need_cert=true
-fi
-
-if $need_cert; then
-  echo "==> Requesting a Let's Encrypt certificate for $wanted"
-  # a site that already has a certificate keeps serving it while certbot works
-  if [ -z "$have" ]; then install_nginx "$STAGED_DIR/site-bootstrap.conf"; fi
-  certbot_args=(certonly --nginx --non-interactive --agree-tos --email "$LE_EMAIL"
-    --cert-name "$CERT_NAME" --deploy-hook 'systemctl reload nginx')
-  for domain in $CERT_DOMAINS; do certbot_args+=(-d "$domain"); done
-  if [ "$LE_STAGING" = true ]; then certbot_args+=(--test-cert); fi
-  if [ -n "$have" ]; then certbot_args+=(--force-renewal --break-my-certs); fi
-  certbot "${certbot_args[@]}"
-fi
+ensure_certificate
 
 echo "==> Checking the site"
 install_nginx --check "$STAGED_DIR/site.conf"
@@ -225,12 +155,9 @@ for service in "${services[@]}"; do
 done
 
 echo "==> Checking the site answers through nginx"
-for path in /api/health /hasura/healthz; do
-  if [[ $path == /hasura/* && " ${services[*]} " != *" hasura "* ]]; then continue; fi
-  # -k: a staging certificate isn't trusted, and this checks the path, not the chain
-  curl -fsSk -o /dev/null --resolve "$CERT_NAME:443:127.0.0.1" "https://$CERT_NAME$path"
-  echo "    https://$CERT_NAME$path OK"
-done
+check_paths=(/api/health)
+if [[ " ${services[*]} " == *" hasura "* ]]; then check_paths+=(/hasura/healthz); fi
+check_site "${check_paths[@]}"
 
 docker image prune -af
 
