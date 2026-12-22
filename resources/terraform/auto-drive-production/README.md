@@ -47,7 +47,7 @@ deploy you are undoing: one that failed has normally gone back by itself and lef
 none.
 
 ```bash
-sudo bash -c 'b=$(ls -d /var/backups/auto-drive-nginx/*/ | tail -1) && [ -f "${b}etc/nginx/nginx.conf" ] && rm -f /etc/nginx/sites-enabled/auto-drive && cp -a "${b}etc/." /etc/ && nginx -t && systemctl reload-or-restart nginx'
+sudo bash -c 'b=$(ls -d /var/backups/auto-drive-nginx/*/ | tail -1) && [ -n "$b" ] && [ -f "${b}etc/nginx/nginx.conf" ] && rm -f /etc/nginx/sites-enabled/auto-drive && cp -a "${b}etc/." /etc/ && nginx -t && systemctl reload-or-restart nginx'
 ```
 
 Terraform doesn't notice: a plan says there is nothing to do until the
