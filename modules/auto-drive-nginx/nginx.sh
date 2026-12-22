@@ -40,17 +40,18 @@ place_nginx() {
   ln -sfn "$SITE" "$SITE_LINK"
 }
 
-# Puts back everything place_nginx replaced. Checks the copy itself, since an
-# EXIT trap or an `if` runs it without errexit, and keeps the backup if it fails.
+# Puts back everything place_nginx replaced, and leaves the backup to the caller.
+# Checks the copy itself, since an EXIT trap or an `if` runs it without errexit.
 restore_nginx() {
   local path
-  if ! cp -a --remove-destination "$nginx_backup/etc/." /etc/; then
-    echo "Could not put back the files in $nginx_backup; they are still there." >&2
-    return 1
-  fi
+  cp -a --remove-destination "$nginx_backup/etc/." /etc/ || return 1
   for path in "$SITE" "$SITE_LINK"; do
     if [ ! -L "$nginx_backup$path" ] && [ ! -e "$nginx_backup$path" ]; then rm -f "$path"; fi
   done
+}
+
+# Deletes the backup, once what it holds is back in place
+drop_backup() {
   mv -T "$nginx_backup" "$PARTIAL_BACKUP"
   rm -rf "$PARTIAL_BACKUP"
   nginx_backup=""
@@ -67,9 +68,10 @@ keep_nginx() {
 undo_nginx() {
   if [ -z "$nginx_backup" ]; then return 0; fi
   if restore_nginx && nginx -t -q && reload_nginx; then
+    drop_backup
     echo "The deploy did not finish; the previous nginx configuration is back in place." >&2
   else
-    echo "The deploy did not finish, and going back failed. nginx keeps the configuration it last loaded: put /etc/nginx right before anything reloads or restarts it." >&2
+    echo "The deploy did not finish, and going back failed. nginx keeps the configuration it last loaded: put back the one in $nginx_backup before anything reloads or restarts it." >&2
   fi
 }
 
@@ -111,11 +113,13 @@ install_nginx() {
   place_nginx "$1"
   if ! nginx -t -q; then
     restore_nginx
+    drop_backup
     echo "nginx rejected the new configuration; the previous one is back in place" >&2
     exit 1
   fi
   if $check; then
     restore_nginx
+    drop_backup
     return
   fi
   systemctl enable -q nginx
