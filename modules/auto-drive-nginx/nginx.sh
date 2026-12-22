@@ -11,8 +11,11 @@
 NGINX_RETIRE="${NGINX_RETIRE:-}"
 SITE=/etc/nginx/sites-available/auto-drive
 SITE_LINK=/etc/nginx/sites-enabled/auto-drive
-LIVE="/etc/letsencrypt/live/$CERT_NAME"
+# the file nginx serves: the certificate, then its chain
+CERT_FILE="/etc/letsencrypt/live/$CERT_NAME/fullchain.pem"
 BACKUP_DIR=/var/backups/auto-drive-nginx
+# a backup being written or deleted: hidden, so any listed in BACKUP_DIR is whole
+PARTIAL_BACKUP="$BACKUP_DIR/.partial"
 
 # what the site being installed replaced, until the caller settles on it
 nginx_backup=""
@@ -23,10 +26,12 @@ nginx_backup=""
 place_nginx() {
   local path backup
   backup="$BACKUP_DIR/$(date -u +%Y%m%dT%H%M%SZ)"
-  install -d -m 0700 "$BACKUP_DIR" "$backup"
+  rm -rf "$PARTIAL_BACKUP"
+  install -d -m 0700 "$BACKUP_DIR" "$PARTIAL_BACKUP"
   for path in /etc/nginx/nginx.conf "$SITE" "$SITE_LINK" $NGINX_RETIRE; do
-    if [ -e "$path" ] || [ -L "$path" ]; then cp -a --parents "$path" "$backup"; fi
+    if [ -e "$path" ] || [ -L "$path" ]; then cp -a --parents "$path" "$PARTIAL_BACKUP"; fi
   done
+  mv -T "$PARTIAL_BACKUP" "$backup"
   nginx_backup="$backup"
 
   for path in $NGINX_RETIRE; do rm -f "$path"; done
@@ -35,11 +40,19 @@ place_nginx() {
   ln -sfn "$SITE" "$SITE_LINK"
 }
 
-# Puts back everything place_nginx replaced
+# Puts back everything place_nginx replaced. Checks the copy itself, since an
+# EXIT trap or an `if` runs it without errexit, and keeps the backup if it fails.
 restore_nginx() {
-  rm -f "$SITE" "$SITE_LINK"
-  cp -a "$nginx_backup/etc/." /etc/
-  rm -rf "$nginx_backup"
+  local path
+  if ! cp -a --remove-destination "$nginx_backup/etc/." /etc/; then
+    echo "Could not put back the files in $nginx_backup; they are still there." >&2
+    return 1
+  fi
+  for path in "$SITE" "$SITE_LINK"; do
+    if [ ! -L "$nginx_backup$path" ] && [ ! -e "$nginx_backup$path" ]; then rm -f "$path"; fi
+  done
+  mv -T "$nginx_backup" "$PARTIAL_BACKUP"
+  rm -rf "$PARTIAL_BACKUP"
   nginx_backup=""
 }
 
@@ -53,8 +66,11 @@ keep_nginx() {
 # ended before settling on the new one
 undo_nginx() {
   if [ -z "$nginx_backup" ]; then return 0; fi
-  restore_nginx
-  reload_nginx && echo "The deploy did not finish; the previous nginx configuration is back in place." >&2
+  if restore_nginx && nginx -t -q && reload_nginx; then
+    echo "The deploy did not finish; the previous nginx configuration is back in place." >&2
+  else
+    echo "The deploy did not finish, and going back failed. nginx keeps the configuration it last loaded: put /etc/nginx right before anything reloads or restarts it." >&2
+  fi
 }
 
 nginx_workers() {
@@ -109,8 +125,8 @@ install_nginx() {
 
 # the certificate's names, sorted, or nothing if there isn't one
 cert_names() {
-  [ -f "$LIVE/cert.pem" ] || return 0
-  openssl x509 -in "$LIVE/cert.pem" -noout -ext subjectAltName \
+  [ -f "$CERT_FILE" ] || return 0
+  openssl x509 -in "$CERT_FILE" -noout -ext subjectAltName \
     | grep -o 'DNS:[^,]*' | cut -d: -f2 | sort | paste -sd' ' -
 }
 
@@ -119,7 +135,7 @@ wanted_cert_names() {
 }
 
 cert_from_staging_ca() {
-  [ -f "$LIVE/cert.pem" ] && openssl x509 -in "$LIVE/cert.pem" -noout -issuer | grep -q STAGING
+  [ -f "$CERT_FILE" ] && openssl x509 -in "$CERT_FILE" -noout -issuer | grep -q STAGING
 }
 
 # Issues the certificate through certbot's nginx authenticator if there is none,
@@ -159,7 +175,9 @@ ensure_certificate() {
 }
 
 # Stops unless a trusted certificate covering exactly CERT_DOMAINS is already in
-# place, for a host whose certificate is renewed but never issued from here
+# place, for a host whose certificate is renewed but never issued from here. A
+# reload loads the certificate on disk, and undo_nginx can't bring back the one
+# loaded before, so this comes before anything changes.
 require_certificate() {
   local have wanted
   have="$(cert_names)"
@@ -172,8 +190,9 @@ require_certificate() {
     echo "The certificate $CERT_NAME covers '$have', not '$wanted', and this deploy issues none." >&2
     exit 1
   fi
-  if cert_from_staging_ca; then
-    echo "The certificate $CERT_NAME is from Let's Encrypt's staging CA." >&2
+  # checks the first certificate in the file, with the rest as its chain
+  if ! openssl verify -purpose sslserver -untrusted "$CERT_FILE" "$CERT_FILE" >/dev/null; then
+    echo "The certificate $CERT_NAME is not trusted, or not valid today, and this deploy issues none." >&2
     exit 1
   fi
 }
@@ -181,10 +200,11 @@ require_certificate() {
 # Fetches each path from the site through nginx on this host. Only a 2xx passes: a
 # public site redirects what it doesn't serve, so a lost route answers 302.
 check_site() {
-  local path code
+  local path code insecure=()
+  # nothing trusts Let's Encrypt's staging CA
+  if cert_from_staging_ca; then insecure=(-k); fi
   for path in "$@"; do
-    # -k: a staging certificate isn't trusted, and this checks the path, not the chain
-    code="$(curl -sSk -m 15 -o /dev/null -w '%{http_code}' --resolve "$CERT_NAME:443:127.0.0.1" "https://$CERT_NAME$path")" || code=none
+    code="$(curl -sS "${insecure[@]}" -m 15 -o /dev/null -w '%{http_code}' --resolve "$CERT_NAME:443:127.0.0.1" "https://$CERT_NAME$path")" || code=none
     if [[ "$code" != 2* ]]; then
       echo "https://$CERT_NAME$path answered $code" >&2
       return 1

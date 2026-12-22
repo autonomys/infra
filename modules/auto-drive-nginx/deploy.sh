@@ -22,7 +22,8 @@ cleanup() {
   rm -f "$STAGED_DIR/nginx.conf" "$STAGED_DIR/site.conf"
 }
 trap cleanup EXIT
-trap 'exit 1' HUP INT TERM PIPE
+# cleanup here too: a signal that arrives just as the EXIT trap starts ends it early
+trap 'cleanup; exit 1' HUP INT TERM PIPE
 
 for package in nginx certbot; do
   if ! dpkg-query -W -f='${Status}\n' "$package" 2>/dev/null | grep -q 'install ok installed'; then
