@@ -136,10 +136,10 @@ locals {
   # over the live host, for an installer.sh change say, keeps it
   services_database_id = sha1(lookup(var.mesh_public_keys, "services", ""))
 
-  # what production ran on 2026-12-16, so upgrades are rehearsed here first; the
+  # what production ran on 2026-12-22, so upgrades are rehearsed here first; the
   # backend tag is the commit the module's compose file mirrors
   backend_images = {
-    backend = "ghcr.io/autonomys/auto-drive-backend:ff13095c@sha256:de3bb0ac3d192c3f0bfe5cab2ca414bceb6426b2465bf4cf8d409d70dced8fcd"
+    backend = "ghcr.io/autonomys/auto-drive-backend:d704ae7c@sha256:9664e39cde3fcda072c55a6b6974451b9158a3711d2d23ea102a32ccab066e73"
     hasura  = "hasura/graphql-engine:v2.40.0.cli-migrations-v3@sha256:68b16a019e4f6f3136fb09ef26a934c718e3ff74eab76d52244abccb8fd80b55"
   }
 
