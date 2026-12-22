@@ -3,7 +3,7 @@
 # names and profiles. Values come from the .env Terraform writes beside this
 # file. upstream-diff.sh in this module shows what has changed upstream since;
 # move the commit when this file catches up.
-# upstream: ff13095c07b3ab5d4b48f1120d22b97136f57e28
+# upstream: d704ae7cb879c70c852495adb18529feea28cdb8
 #
 # Where it differs from upstream:
 # - ports are published on PUBLISH_ADDRESS rather than every interface
@@ -71,13 +71,6 @@ services:
       HASURA_GRAPHQL_CORS_DOMAIN: ${HASURA_GRAPHQL_CORS_DOMAIN}
       HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES: 'true'
 
-      # Performance and Connection Settings
-      HASURA_GRAPHQL_MAX_CONNECTIONS: 100
-      HASURA_GRAPHQL_STRIPES: 2
-      HASURA_GRAPHQL_CONNECTIONS_PER_STRIPE: 50
-      HASURA_GRAPHQL_IDLE_TIMEOUT: 180
-      HASURA_GRAPHQL_TIMEOUT: 60
-
       # Logging Settings
       HASURA_GRAPHQL_LOG_LEVEL: 'warn'
       HASURA_GRAPHQL_ENABLED_LOG_TYPES: 'startup,http-log,webhook-log,websocket-log,query-log'
@@ -87,9 +80,21 @@ services:
 
     ports:
       - '${PUBLISH_ADDRESS:?}:${HASURA_GRAPHQL_PORT}:8080'
+    # Cancels any query that runs longer than 15 seconds. Set here rather than in
+    # an entrypoint, so the migrations the image applies first have no timeout.
+    # Only the URL Hasura serves queries from gets it, not the metadata one, and
+    # DATABASE_URL may already have parameters. The size of the connection pool
+    # is set in apps/hasura/metadata/databases/databases.yaml.
     command:
-      - graphql-engine
-      - serve
+      - sh
+      - -c
+      - |
+        case "$$HASURA_GRAPHQL_DATABASE_URL" in
+          *\?*) separator='&' ;;
+          *) separator='?' ;;
+        esac
+        export HASURA_GRAPHQL_DATABASE_URL="$$HASURA_GRAPHQL_DATABASE_URL$${separator}options=-c%20statement_timeout%3D15000"
+        exec graphql-engine serve
     profiles:
       - base
     logging:

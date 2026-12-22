@@ -367,7 +367,7 @@ staging level with production"), so upgrades can be rehearsed here first:
 | Service                   | Image                                | Port | Published on |
 | ------------------------- | ------------------------------------ | ---- | ------------ |
 | `hasura`                  | `hasura/graphql-engine:v2.40.0.cli-migrations-v3` | 6565 | loopback |
-| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:ff13095c` | 3000 | loopback |
+| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:d704ae7c` | 3000 | loopback |
 | `backend-download-worker` | the same                             | 3030 | loopback |
 
 Both images are pinned by digest as well. The profiles are production's
