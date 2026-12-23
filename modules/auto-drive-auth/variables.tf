@@ -119,6 +119,17 @@ variable "api_secret" {
   }
 }
 
+variable "session_exchange_secret" {
+  description = "Shared secret the web app's server sends when it exchanges a sign-in for a session (SESSION_EXCHANGE_SECRET, the same in both). Without a match, auth refuses Google, Discord and GitHub sign-ins."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.session_exchange_secret) >= 32 && !can(regex("['\\n\\r$]", var.session_exchange_secret))
+    error_message = "session_exchange_secret must be at least 32 characters without quotes, newlines or '$'."
+  }
+}
+
 variable "settings" {
   description = "Auth's settings that are not secret: the origins CORS allows (empty allows none), the frontend origins wallet sign-in messages may be issued for, the log level, and a Unix time before which issued tokens are refused (0 refuses none)"
   type = object({

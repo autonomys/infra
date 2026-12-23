@@ -136,10 +136,10 @@ locals {
   # over the live host, for an installer.sh change say, keeps it
   services_database_id = sha1(lookup(var.mesh_public_keys, "services", ""))
 
-  # what production ran on 2026-12-22, so upgrades are rehearsed here first; the
+  # what production ran on 2026-12-23, so upgrades are rehearsed here first; the
   # backend tag is the commit the module's compose file mirrors
   backend_images = {
-    backend = "ghcr.io/autonomys/auto-drive-backend:d704ae7c@sha256:9664e39cde3fcda072c55a6b6974451b9158a3711d2d23ea102a32ccab066e73"
+    backend = "ghcr.io/autonomys/auto-drive-backend:28b06fd0@sha256:f9a01d043bf4b7eb464eaf0fd0726e772f62043423f8fc63aa43358fd48f7e04"
     hasura  = "hasura/graphql-engine:v2.40.0.cli-migrations-v3@sha256:68b16a019e4f6f3136fb09ef26a934c718e3ff74eab76d52244abccb8fd80b55"
   }
 
@@ -353,10 +353,10 @@ module "auth" {
     staging_dir  = module.private.staging_dir
   }
 
-  # The commit production's auth Lambda was built from on 2026-12-16. The Lambda
+  # The commit production's auth Lambda was built from on 2026-12-23. The Lambda
   # is updated by hand, apart from the backend deploys, so this can trail the
   # backend's tag.
-  image = "ghcr.io/autonomys/auto-drive-auth:ff13095c@sha256:9092901c21f2097452ac32a680b40acd28de600fbfc78bebc7fd2eb4a6e0d7cb"
+  image = "ghcr.io/autonomys/auto-drive-auth:28b06fd0@sha256:bf667eb857f166dc406fa4b036b423e6cc58524df0248e4a666e1f6999da283e"
   port  = local.auth_port
 
   database_url = local.auth_database_url
@@ -365,9 +365,10 @@ module "auth" {
   wait_for    = [module.services.deploy_id, module.private.deploy_id]
   database_id = local.services_database_id
 
-  jwt_private_key = var.auth_jwt_private_key
-  jwt_public_key  = var.hasura_jwt_public_key
-  api_secret      = var.auth_service_api_key
+  jwt_private_key         = var.auth_jwt_private_key
+  jwt_public_key          = var.hasura_jwt_public_key
+  api_secret              = var.auth_service_api_key
+  session_exchange_secret = var.auth_session_exchange_secret
 
   settings = {
     # production's value
