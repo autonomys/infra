@@ -10,6 +10,11 @@ variable "aws_secret_key" {
   sensitive   = true
 }
 
+variable "ssh_agent_identity" {
+  description = "Public key of the SSH key, loaded into the SSH agent, that reaches the backend hosts to install nginx's configuration"
+  type        = string
+}
+
 variable "region" {
   description = "AWS region where the resources will be created"
   type        = string

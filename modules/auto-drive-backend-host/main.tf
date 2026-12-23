@@ -81,26 +81,25 @@ locals {
 
   # read by `docker run --env-file`, which takes values as written, unquoted
   migrate_env = "DATABASE_URL=${coalesce(var.migration_database_url, var.database_url)}\n"
+}
 
-  cert_name    = var.ingress.hostnames.app
-  cert_domains = compact([var.ingress.hostnames.app, var.ingress.hostnames.s3, try(var.ingress.auth.hostname, null)])
-  nginx_conf = templatefile("${path.module}/nginx.conf.tftpl", {
-    real_ip_from = var.ingress.real_ip_from
-  })
-  site = { for stage, tls in { bootstrap = false, tls = true } : stage => templatefile("${path.module}/site-${var.ingress.site}.conf.tftpl", {
-    tls               = tls
-    app_host          = var.ingress.hostnames.app
-    s3_host           = var.ingress.hostnames.s3
-    gateway_host      = var.ingress.hostnames.gateway
-    cert_name         = local.cert_name
-    root_redirect_url = var.ingress.root_redirect_url
-    upstream          = var.publish_address
-    api_port          = lookup(local.ports, local.api_service, 0)
-    hasura_port       = lookup(local.ports, "hasura", 0)
-    auth_host         = try(var.ingress.auth.hostname, null)
-    auth_port         = try(var.ingress.auth.port, 0)
-    auth_onboarding   = try(var.ingress.auth.public_onboarding, true)
-  }) }
+# Renders the site only; deploy.sh installs it, after the services it reaches
+module "nginx" {
+  source = "../auto-drive-nginx"
+
+  site              = var.ingress.site
+  hostnames         = var.ingress.hostnames
+  auth              = var.ingress.auth
+  root_redirect_url = var.ingress.root_redirect_url
+  real_ip_from      = var.ingress.real_ip_from
+  upstream = {
+    address = var.publish_address
+    # A service the profiles leave out has no port. 1 rather than 0 lets the
+    # deploy's precondition say which profiles are missing, where the nginx
+    # module would refuse the port without saying why.
+    api_port    = max(lookup(local.ports, local.api_service, 0), 1)
+    hasura_port = max(lookup(local.ports, "hasura", 0), 1)
+  }
 }
 
 module "host" {
@@ -193,10 +192,11 @@ resource "null_resource" "deploy" {
     compose_hash    = sha1(join("", [for f in sort(fileset(local.compose_dir, "*.yml")) : "${f}:${filesha1("${local.compose_dir}/${f}")}\n"]))
     env_hash        = nonsensitive(sha256(local.env_file))
     workers_env     = nonsensitive(sha256(sensitive(local.workers_env_file)))
-    nginx_conf_hash = md5(local.nginx_conf)
-    site_hash       = md5(join("", values(local.site)))
-    cert            = join(" ", concat(local.cert_domains, [var.ingress.letsencrypt.email, tostring(var.ingress.letsencrypt.staging)]))
+    nginx_conf_hash = md5(module.nginx.files["nginx.conf"])
+    site_hash       = md5(join("", [module.nginx.files["site-bootstrap.conf"], module.nginx.files["site.conf"]]))
+    cert            = join(" ", concat(module.nginx.cert_domains, [var.ingress.letsencrypt.email, tostring(var.ingress.letsencrypt.staging)]))
     deploy_hash     = filemd5("${path.module}/deploy.sh")
+    nginx_lib_hash  = filemd5(module.nginx.nginx_lib)
     port_guard_hash = filemd5("${var.deployer.path_to_scripts}/compose-port-guard.py")
   }
 
@@ -266,6 +266,11 @@ resource "null_resource" "deploy" {
   }
 
   provisioner "file" {
+    source      = module.nginx.nginx_lib
+    destination = "${local.staging_dir}/auto-drive-nginx.sh"
+  }
+
+  provisioner "file" {
     source      = "${var.deployer.path_to_scripts}/compose-port-guard.py"
     destination = "${local.staging_dir}/compose-port-guard.py"
   }
@@ -277,17 +282,17 @@ resource "null_resource" "deploy" {
   }
 
   provisioner "file" {
-    content     = local.nginx_conf
+    content     = module.nginx.files["nginx.conf"]
     destination = "${local.staged_dir}/nginx.conf"
   }
 
   provisioner "file" {
-    content     = local.site.bootstrap
+    content     = module.nginx.files["site-bootstrap.conf"]
     destination = "${local.staged_dir}/site-bootstrap.conf"
   }
 
   provisioner "file" {
-    content     = local.site.tls
+    content     = module.nginx.files["site.conf"]
     destination = "${local.staged_dir}/site.conf"
   }
 
@@ -309,8 +314,9 @@ resource "null_resource" "deploy" {
         STAGED_DIR=${local.staged_dir} \
         PRIVATE_ADDRESSES='${var.mesh == null ? "" : var.mesh.address}' \
         PORT_GUARD=${local.staging_dir}/compose-port-guard.py \
-        CERT_NAME=${local.cert_name} \
-        CERT_DOMAINS='${join(" ", local.cert_domains)}' \
+        NGINX_LIB=${local.staging_dir}/auto-drive-nginx.sh \
+        CERT_NAME=${module.nginx.cert_name} \
+        CERT_DOMAINS='${join(" ", module.nginx.cert_domains)}' \
         LE_EMAIL='${var.ingress.letsencrypt.email}' \
         LE_STAGING=${var.ingress.letsencrypt.staging} \
         bash ${local.staging_dir}/auto-drive-deploy.sh

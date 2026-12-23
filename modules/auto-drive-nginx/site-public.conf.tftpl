@@ -1,6 +1,6 @@
-# Rendered by Terraform from modules/auto-drive-backend-host, after
-# nginx/backend.mainnet.public.conf in autonomys/auto-drive, with the hostnames,
-# ports and certificate paths as inputs.
+# Rendered by Terraform from modules/auto-drive-nginx in autonomys/infra, for
+# Auto Drive's public backends, with the hostnames, ports and certificate paths
+# as inputs.
 %{ if !tls ~}
 # Port 80 only, until the certificate exists: certbot's nginx authenticator
 # answers its challenges through these server blocks.
@@ -23,6 +23,7 @@ limit_conn_zone $binary_remote_addr zone=addr:10m;
 limit_conn_zone $binary_remote_addr zone=s3addr:10m;
 limit_req_status 429;
 
+%{ if encoded_api_paths ~}
 # The request URI as the client sent it, minus the /api prefix. A rewrite would
 # forward nginx's decoded URI instead, where a "%2F" inside a path parameter has
 # become a separator. "/+" keeps clients whose base URL ends in a slash working.
@@ -31,6 +32,7 @@ map $request_uri $api_upstream_uri {
     default $request_uri;
 }
 
+%{ endif ~}
 # First on 443, so it also answers HTTPS for any name without a 443 server of
 # its own, as production's does for its gateway alias
 server {
@@ -54,6 +56,7 @@ server {
     }
 
     location /api {
+%{ if s3_host_only ~}
         # Express matches its /s3 mount case-insensitively against the path as
         # forwarded, where "#" ends the path like "?". So test what is sent
         # upstream, not the normalized $uri.
@@ -61,12 +64,13 @@ server {
             rewrite ^ /s3 last;
         }
 
+%{ endif ~}
         limit_req zone=mylimit burst=200 nodelay;
         limit_conn addr 5;
         limit_req_log_level warn;
 
         proxy_buffering off;
-        proxy_pass http://${upstream}:${api_port}$api_upstream_uri;
+        proxy_pass http://${upstream}:${api_port}${encoded_api_paths ? "$api_upstream_uri" : ""};
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -74,7 +78,7 @@ server {
 
         add_header 'Access-Control-Allow-Origin' '*' always;
         add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version,X-Customer-Reference' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version${partner_cors ? ",X-Customer-Reference" : ""}' always;
         add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range' always;
         add_header 'Access-Control-Max-Age' '3600' always;
         add_header 'Access-Control-Allow-Credentials' 'true' always;
@@ -82,14 +86,18 @@ server {
         if ($request_method = 'OPTIONS') {
             add_header 'Access-Control-Allow-Origin' '*' always;
             add_header 'Access-Control-Allow-Methods' 'GET, POST, DELETE, OPTIONS' always;
-            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version,X-Customer-Reference' always;
+            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,X-Auth-Provider,X-Auto-Sdk-Version${partner_cors ? ",X-Customer-Reference" : ""}' always;
             add_header 'Access-Control-Max-Age' 1728000 always;
             add_header 'Content-Type' 'text/plain charset=UTF-8' always;
             add_header 'Content-Length' 0 always;
             return 204;
         }
+%{ if !encoded_api_paths ~}
+        rewrite /api/(.*) /$1 break;
+%{ endif ~}
     }
 
+%{ if s3_host_only ~}
     # The S3 API is served only by the S3 host. 410 because rclone and the
     # AWS SDK retry 429 and 5xx responses.
     location /s3 {
@@ -98,6 +106,44 @@ server {
         default_type application/xml;
         return 410 '<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>EndpointMoved</Code><Message>This host no longer serves the S3 API.%{ if s3_host != null } Use https://${s3_host} as the endpoint.%{ endif }</Message></Error>\n';
     }
+%{ else ~}
+    location /s3 {
+        limit_req zone=mylimit burst=200 nodelay;
+        limit_conn addr 5;
+        limit_req_status 503;
+        limit_req_log_level warn;
+
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_pass http://${upstream}:${api_port};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_http_version 1.1;
+
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Prefix /s3;
+
+        proxy_read_timeout 600;
+        proxy_send_timeout 600;
+
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, HEAD, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,Content-MD5,x-amz-content-sha256,x-amz-date,x-amz-security-token,x-amz-user-agent,x-amz-decoded-content-length,x-amz-checksum-crc64nvme,x-amz-trailer' always;
+        add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range,ETag,x-amz-meta-cid,x-amz-request-id,x-amz-id-2' always;
+        add_header 'Access-Control-Max-Age' '3600' always;
+
+        if ($request_method = 'OPTIONS') {
+            add_header 'Access-Control-Allow-Origin' '*' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, HEAD, OPTIONS' always;
+            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization,Content-MD5,x-amz-content-sha256,x-amz-date,x-amz-security-token,x-amz-user-agent,x-amz-decoded-content-length,x-amz-checksum-crc64nvme,x-amz-trailer' always;
+            add_header 'Access-Control-Max-Age' 1728000 always;
+            add_header 'Content-Type' 'text/plain charset=UTF-8' always;
+            add_header 'Content-Length' 0 always;
+            return 204;
+        }
+    }
+%{ endif ~}
 
     location /file {
         limit_req zone=mylimit burst=200 nodelay;
@@ -238,6 +284,15 @@ server {
     }
 
     listen 443 ssl http2;
+%{ if length(s3_listen_addresses) > 0 ~}
+    # A connection to one of these addresses reaches only servers that name it,
+    # so the rest of the site can't be reached through them. With the wildcard
+    # listens beside them, nginx binds only *:443, so reloads and boots never
+    # need these addresses to be up.
+%{ endif ~}
+%{ for address in s3_listen_addresses ~}
+    listen ${address}:443 ssl http2;
+%{ endfor ~}
     ssl_certificate /etc/letsencrypt/live/${cert_name}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${cert_name}/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
