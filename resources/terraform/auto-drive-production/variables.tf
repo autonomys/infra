@@ -67,6 +67,12 @@ variable "auth_api_secret" {
   sensitive   = true
 }
 
+variable "auth_session_exchange_secret" {
+  description = "Shared secret the web app's server sends when it exchanges a sign-in for a session"
+  type        = string
+  sensitive   = true
+}
+
 variable "auth_dsql_cluster_endpoint" {
   description = "Aurora DSQL cluster endpoint hostname"
   type        = string

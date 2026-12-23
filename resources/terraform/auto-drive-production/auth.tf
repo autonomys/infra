@@ -114,6 +114,7 @@ resource "aws_lambda_function" "auth" {
       JWT_SECRET                             = var.auth_jwt_secret
       JWT_SECRET_ALGORITHM                   = local.auth_jwt_secret_algorithm
       API_SECRET                             = var.auth_api_secret
+      SESSION_EXCHANGE_SECRET                = var.auth_session_exchange_secret
       CORS_ALLOWED_ORIGINS                   = local.auth_cors_allowed_origins
       DSQL_CLUSTER_ENDPOINT                  = var.auth_dsql_cluster_endpoint
       LOG_LEVEL                              = local.auth_log_level
