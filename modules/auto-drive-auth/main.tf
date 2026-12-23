@@ -30,9 +30,10 @@ locals {
 
   # auth decodes JWT_SECRET from base64 before using it as the key
   secrets = {
-    DATABASE_URL = var.database_url
-    JWT_SECRET   = base64encode(var.jwt_private_key)
-    API_SECRET   = var.api_secret
+    DATABASE_URL            = var.database_url
+    JWT_SECRET              = base64encode(var.jwt_private_key)
+    API_SECRET              = var.api_secret
+    SESSION_EXCHANGE_SECRET = var.session_exchange_secret
   }
   auth_env_file = join("", [for k in keys(local.secrets) : "${k}='${local.secrets[k]}'\n"])
 }

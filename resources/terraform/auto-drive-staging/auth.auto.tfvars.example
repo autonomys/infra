@@ -1,4 +1,5 @@
-auth_jwt_private_key = <<-PEM
+auth_session_exchange_secret = ""
+auth_jwt_private_key         = <<-PEM
   -----BEGIN PRIVATE KEY-----
   -----END PRIVATE KEY-----
 PEM

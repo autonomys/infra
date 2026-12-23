@@ -367,7 +367,7 @@ staging level with production"), so upgrades can be rehearsed here first:
 | Service                   | Image                                | Port | Published on |
 | ------------------------- | ------------------------------------ | ---- | ------------ |
 | `hasura`                  | `hasura/graphql-engine:v2.40.0.cli-migrations-v3` | 6565 | loopback |
-| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:d704ae7c` | 3000 | loopback |
+| `backend-download-api`    | `ghcr.io/autonomys/auto-drive-backend:28b06fd0` | 3000 | loopback |
 | `backend-download-worker` | the same                             | 3030 | loopback |
 
 Both images are pinned by digest as well. The profiles are production's
@@ -542,10 +542,12 @@ on the private backend host, from `modules/auto-drive-auth`, which takes a host
 another role has bootstrapped. Its `compose/docker-compose.yml` has two
 services: `auth-migrate`, a one-shot that applies auth's database migrations,
 and `auth`. Terraform writes the image, the port, the Loki URL and auth's
-settings to a `.env` beside it, and the three credentials to an owner-only
+settings to a `.env` beside it, and the four credentials to an owner-only
 `auth.env`: the database URL, built from `postgres_password`; the signing key,
-`auth_jwt_private_key` in `auth.auto.tfvars`; and the API secret, which is the
-backends' `auth_service_api_key`. They land in `~/deploy/auto-drive-auth/`.
+`auth_jwt_private_key` in `auth.auto.tfvars`; the API secret, which is the
+backends' `auth_service_api_key`; and the secret auth shares with the web app's
+server, `auth_session_exchange_secret` in `auth.auto.tfvars`. They land in
+`~/deploy/auto-drive-auth/`.
 
 Auth is published on loopback, on 3040 since 3030 is the backend worker's here,
 and the private host's nginx serves it under its own name. The backends reach
@@ -561,8 +563,11 @@ its health route without restarting, or if the migrations' second run, which
 `up` starts, fails.
 
 Auth needs no sign-in provider's credentials: for Google, Discord and GitHub it
-takes the provider's own token from the caller and asks the provider whose it
-is. Those providers' client IDs and secrets belong to a frontend. Wallet
+takes the provider's own token from the web app's server, which sends
+`auth_session_exchange_secret` with it, and asks the provider whose it is. The
+web app has the same value as `SESSION_EXCHANGE_SECRET` in Netlify's staging
+site, so change it in both: until they match, those sign-ins fail. Those
+providers' client IDs and secrets belong to a frontend. Wallet
 sign-ins are accepted only from staging's own site,
 `https://explorer.staging.ai3.storage`, which `main.tf` sets as
 `web3_allowed_origins`.
@@ -889,7 +894,9 @@ Prerequisites:
   ```
 
   The private half is `auth_jwt_private_key` in `auth.auto.tfvars`, in the same
-  path. Keep it in Infisical, not on disk.
+  path. Keep it in Infisical, not on disk. The same file has
+  `auth_session_exchange_secret` (from `openssl rand -hex 32`), which Netlify's
+  staging site holds as `SESSION_EXCHANGE_SECRET`
 - For the private backend, `private.auto.tfvars` in the same path, with
   `publish_private_keys`: the secret URIs of the staging-only accounts the
   publish worker signs with, funded on Chronos

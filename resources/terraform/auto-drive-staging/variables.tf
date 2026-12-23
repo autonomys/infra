@@ -52,6 +52,12 @@ variable "auth_jwt_private_key" {
   sensitive   = true
 }
 
+variable "auth_session_exchange_secret" {
+  description = "Shared secret the web app's server sends to auth when it exchanges a sign-in for a session, from auth.auto.tfvars. The staging site has the same value in Netlify, and production's is a different one."
+  type        = string
+  sensitive   = true
+}
+
 variable "publish_private_keys" {
   description = "Secret URIs of the staging-only accounts the publish worker signs with, comma-separated, from private.auto.tfvars. Never an account that exists on mainnet."
   type        = string

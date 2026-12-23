@@ -3,7 +3,7 @@
 # names and profiles. Values come from the .env Terraform writes beside this
 # file. upstream-diff.sh in this module shows what has changed upstream since;
 # move the commit when this file catches up.
-# upstream: d704ae7cb879c70c852495adb18529feea28cdb8
+# upstream: 28b06fd0d87039253f7878d5d91f601b28d067b7
 #
 # Where it differs from upstream:
 # - ports are published on PUBLISH_ADDRESS rather than every interface
@@ -142,11 +142,6 @@ services:
       - .env
     environment:
       - PORT=3000
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:3000/health']
-      interval: 15s
-      timeout: 10s
-      retries: 3
     profiles:
       - frontend
       - frontend-worker
@@ -171,11 +166,6 @@ services:
       - .env
     environment:
       - PORT=3000
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:3000/health']
-      interval: 15s
-      timeout: 10s
-      retries: 3
     profiles:
       - frontend
       - frontend-api
