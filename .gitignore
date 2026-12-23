@@ -25,3 +25,5 @@ resources/mainnet/keystore/*
 /modules/node-utils/target
 /modules/node-utils/data
 .env
+.synced-secrets*
+.planned-secrets
